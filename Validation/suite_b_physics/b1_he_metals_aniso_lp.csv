@@ -1,0 +1,6 @@
+case,Z,hkl,aniso,num_bubbles,he_in_bubbles,trap_mutations,loop_punches,punched_sias,surf_escaped_lp_sias,surf_I_total,rc
+Ti_0001_AnisoON,22,"0,0,1",True,89,417,20,136,142,0,115,0
+Ti_1010_AnisoON,22,"1,0,0",True,107,453,36,133,134,10,100,0
+Ti_1010_AnisoOFF,22,"1,0,0",False,97,360,26,191,194,0,102,0
+W_111_AnisoON,74,"1,1,1",True,44,489,14,53,54,12,61,0
+W_100_AnisoON,74,"1,0,0",True,46,452,7,32,32,0,87,0

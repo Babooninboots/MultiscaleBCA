@@ -1,0 +1,5 @@
+element,r_glide_setting,mean_FP,mean_frac_I_clust,mean_max_I_clust
+Fe,r_glide=0,315.92,0.73633784,51.36
+Fe,auto_r_glide (6.05 A),308.08,0.7714537999999999,58.64
+W,r_glide=0,150.36,0.7323446800000001,21.64
+W,auto_r_glide (15.05 A),163.0,0.7739146800000001,40.0

@@ -1,0 +1,4 @@
+mode,max_delta_r_A,dissolved_grains,gb_abs_V,gb_abs_I,wall_s,rc
+Frozen_NoRebake,0.0,0,1113,6547,65.45666189998155,0
+FixedInterval_50,1.198348,0,1351,6595,66.4399666999816,0
+Hybrid_Disp0.25a0,1.258516,0,1224,6741,66.50317530002212,0

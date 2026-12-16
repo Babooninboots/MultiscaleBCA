@@ -1,0 +1,5 @@
+element,E_keV,T_start_K,T_end_K,drho0_uohm_cm,drho_norm_end,peak_recovery_T_K,peak_rate_invK,host_audit
+Fe,50.0,20.0,1300.0,14.42819,0.0,853.02,0.00897601,PASS
+W,50.0,20.0,2200.0,6.318681,0.0,20.0,0.02030651,PASS
+Cu,50.0,20.0,1000.0,2.78946,0.0,626.67,0.01132736,PASS
+Si,10.0,100.0,1100.0,2.838413,0.0,181.63,0.02481818,PASS

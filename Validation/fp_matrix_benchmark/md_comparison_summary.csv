@@ -1,0 +1,17 @@
+md_id,source_type,element,mode,md_temp_K,bca_temp_K,temp_diff_K,md_energy_keV,energy_kind,nrt_fp,md_fp,md_fp_std,md_eff_nrt,bca_fp_interp,bca_eff_nrt,ratio_bca_to_md,err_bca_vs_md_pct,ratio_nrt_to_md,reference
+pub_fe_stoller_eff_100K_10,published_literature,Fe,default_inter_intra,100.0,300.0,200.0,10.0,T_dam,100.0,31.5,,0.315,30.92,0.3092,0.9816,-1.84,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_eff_100K_10,published_literature,Fe,main_inter,100.0,300.0,200.0,10.0,T_dam,100.0,31.5,,0.315,30.38,0.3038,0.9646,-3.54,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_eff_100K_20,published_literature,Fe,default_inter_intra,100.0,300.0,200.0,20.0,T_dam,200.0,63.0,,0.315,63.08,0.3154,1.0013,0.13,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_eff_100K_20,published_literature,Fe,main_inter,100.0,300.0,200.0,20.0,T_dam,200.0,63.0,,0.315,57.5,0.2875,0.9126,-8.74,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_eff_100K_40,published_literature,Fe,default_inter_intra,100.0,300.0,200.0,40.0,T_dam,400.0,126.0,,0.315,136.04,0.3401,1.0797,7.97,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_eff_100K_40,published_literature,Fe,main_inter,100.0,300.0,200.0,40.0,T_dam,400.0,126.0,,0.315,113.83,0.2846,0.9034,-9.66,3.1746,"Stoller, J. Nucl. Mater. 276 (2000) 22-32"
+pub_fe_stoller_150,published_literature,Fe,default_inter_intra,300.0,300.0,0.0,150.0,T_dam,1500.0,206.2,,0.1375,538.91,0.3593,2.6135,161.35,7.2745,Stoller cascade database (150 keV Fe calibration target in optimize_morphology_150keV.py)
+pub_fe_stoller_150,published_literature,Fe,main_inter,300.0,300.0,0.0,150.0,T_dam,1500.0,206.2,,0.1375,444.4,0.2963,2.1552,115.52,7.2745,Stoller cascade database (150 keV Fe calibration target in optimize_morphology_150keV.py)
+pub_fe_zarkadoula_200,published_literature,Fe,default_inter_intra,300.0,300.0,0.0,200.0,E_PKA,1237.11,544.33,200.0,0.44,438.7,0.3546,0.8059,-19.41,2.2727,"Zarkadoula et al., J. Phys.: Condens. Matter 25 (2013) 125402"
+pub_fe_zarkadoula_200,published_literature,Fe,main_inter,300.0,300.0,0.0,200.0,E_PKA,1237.11,544.33,200.0,0.44,360.7,0.2916,0.6627,-33.73,2.2727,"Zarkadoula et al., J. Phys.: Condens. Matter 25 (2013) 125402"
+pub_fe_zarkadoula_500,published_literature,Fe,default_inter_intra,300.0,300.0,0.0,500.0,E_PKA,2470.07,864.53,350.0,0.35,917.9,0.3716,1.0617,6.17,2.8571,"Zarkadoula et al., J. Phys.: Condens. Matter 25 (2013) 125402"
+pub_fe_zarkadoula_500,published_literature,Fe,main_inter,300.0,300.0,0.0,500.0,E_PKA,2470.07,864.53,350.0,0.35,762.7,0.3088,0.8822,-11.78,2.8571,"Zarkadoula et al., J. Phys.: Condens. Matter 25 (2013) 125402"
+pub_ti_bacon2000_10,published_literature,Ti,default_inter_intra,100.0,300.0,200.0,10.0,T_dam,133.33,37.92,,0.2844,37.97,0.2848,1.0014,0.14,3.5162,"Bacon, Gao & Osetsky, J. Nucl. Mater. 276 (2000) 1-12; Wooding et al. (1995, 1998)"
+pub_ti_bacon2000_10,published_literature,Ti,main_inter,100.0,300.0,200.0,10.0,T_dam,133.33,37.92,,0.2844,37.0,0.2775,0.9758,-2.42,3.5162,"Bacon, Gao & Osetsky, J. Nucl. Mater. 276 (2000) 1-12; Wooding et al. (1995, 1998)"
+pub_w_sand_150,published_literature,W,default_inter_intra,300.0,300.0,0.0,150.0,E_PKA,486.72,135.0,35.0,0.2774,85.7,0.1761,0.6348,-36.52,3.6053,"Sand, Dudarev & Nordlund, EPL 103 (2013) 46003; optimize_morphology_150keV.py"
+pub_w_sand_150,published_literature,W,main_inter,300.0,300.0,0.0,150.0,E_PKA,486.72,135.0,35.0,0.2774,65.8,0.1352,0.4874,-51.26,3.6053,"Sand, Dudarev & Nordlund, EPL 103 (2013) 46003; optimize_morphology_150keV.py"

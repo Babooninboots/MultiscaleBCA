@@ -1,0 +1,5 @@
+regime,patch_count,total_area_nm2,total_I_abs,mean_I_per_patch,mean_I_per_nm2,mean_S_GB_nm2
+Sigma3 Cusp,6,5.84,0,0.0,0.0,0.15
+Sigma11 Cusp,36,26.3,16,0.4444,0.6083,2.5
+LAGB / Transition,666,301.96,264,0.3964,0.8743,5.916
+General HAGB,3313,1547.51,1255,0.3788,0.811,6.4999

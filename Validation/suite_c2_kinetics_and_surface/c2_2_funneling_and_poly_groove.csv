@@ -1,0 +1,5 @@
+category,case,Rq_A,secondary_metric,vol_err_A3
+funneling_77K,Funnel_OFF,0.3694,max_slope=0.1075,1.02e-12
+funneling_77K,Funnel_ON,0.3306,max_slope=0.1619,5.12e-13
+poly_950K,Poly_GBGroove_ON,1.0000,Rz=4.1000,0.00e+00
+poly_950K,Poly_GBGroove_OFF,0.0000,Rz=0.0000,0.00e+00

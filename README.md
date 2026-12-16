@@ -87,5 +87,6 @@ python tests/test_cumulative_physics.py
 - **[User Manual](User_Manual.md):** Complete CLI flag reference, physics controls, output file schemas, and element library summary.
 - **[Architecture Map](architecture_map.md):** Module-by-module C++20 code structure and data-flow manifest.
 - **[Detailed Physics Models](detailed_physics_models.md):** Governing equations, thermodynamic scaling laws, and literature citations.
+- **[Validation Evidence Catalog](Validation/EVIDENCE_CATALOG.md):** 13 benchmark & ablation suites, 17 Markdown reports, CSV matrices, and 300-DPI validation figures (`Validation/`).
 - **[Element Properties Library](SUPPORT/data_tables/element_properties_library.md):** 92-element parameter table (backed by [src/core/elements_database.json](src/core/elements_database.json)).
 - **License:** [Apache-2.0](LICENSE)
