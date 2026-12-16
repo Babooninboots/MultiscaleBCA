@@ -1,0 +1,91 @@
+# BCA Simulator (Core CLI Engine)
+
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+A multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
+
+![Multiscale Binary Collision Approximation (BCA) Simulator: Layered Architecture & Coupling Paradigms](docs/fig1_architecture.jpg)
+
+---
+
+## 1. Quick Build (1 Command)
+
+**Prerequisites:** CMake $\ge 3.15$ and a C++20 compiler with OpenMP (MSVC / Visual Studio 2022+, GCC 11+, or Clang 13+).
+
+```powershell
+# Windows (PowerShell / MSVC)
+cmake -B build; cmake --build build --config Release -j
+```
+
+```bash
+# Linux / macOS
+cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+```
+
+This builds the CLI binary (`build/Release/bca_simulator.exe` on Windows, `build/bca_simulator` on Linux/macOS) and all 8 native C++20 gate verification executables.
+
+---
+
+## 2. CLI Run Examples
+
+### Single-Cascade Primary Damage (150 keV Fe → Crystalline Fe ⟨100⟩)
+```powershell
+.\build\Release\bca_simulator.exe --energy-kev 150 --mode 1 --target-z 26 --ions 50 --hkl 1,0,0 --r-glide 6.05
+```
+
+### Cumulative Polycrystalline Damage & Grain Boundary Co-evolution (100 keV Fe → Poly Fe)
+```powershell
+.\build\Release\bca_simulator.exe --energy-kev 100 --mode 1 --target-z 26 --temp 600 --cumulative --flux 1e14 --ions 100 --evol-mode 2 --poly-seed SUPPORT/multiphase_FeCu.seed --poly-euler SUPPORT/multiphase_FeCu.euler
+```
+
+### Covalent Silicon Amorphization & Dynamic Surface Swelling/Erosion (2 keV Ar → Si)
+```powershell
+.\build\Release\bca_simulator.exe --energy-kev 2.0 --target-z 14 --ion-z 18 --mode 1 --ions 100 --temp 300 --cumulative --flux 1e14 --control-box 65.17,65.17 --evol-mode 2 --dynamic-surface --surface-grid 4.0 --seed 42
+```
+
+### Coupled $\text{He} \to \text{Si}$ Nanobubble Evolution & Linear-Ramp TDS (10 keV He → Si)
+```powershell
+.\build\Release\bca_simulator.exe --energy-kev 10.0 --target-z 14 --ion-z 2 --ion-m 4.003 --mode 1 --ions 100 --temp 300 --cumulative --flux 1e14 --control-box 80,80 --evol-mode 2 --dynamic-surface --enable-he-bubbles --post-anneal-temp 300 --post-anneal-end-temp 1200 --post-anneal-time 90 --post-anneal-ramp 10 --seed 42
+```
+
+---
+
+## 3. Gate Verification Suite (8/8 PASS)
+
+Run all 8 native C++20 verification suites from the repository root in a single line:
+
+```powershell
+# Windows (PowerShell)
+$p=0; $t=@('test_milestone1','test_milestone2','test_milestone3','test_high_temp_enhancements','test_surface_heightfield','test_silicon_diamond','test_he_silicon_bubbles','test_he_metals_bubbles'); $t | ForEach-Object { & ".\build\Release\$_.exe" > $null; if($LASTEXITCODE -eq 0){$p++; Write-Host "[PASS] $_"}else{Write-Host "[FAIL] $_"} }; Write-Host "$p/$($t.Count) PASS"
+```
+
+```bash
+# Linux / macOS
+p=0; for t in test_milestone1 test_milestone2 test_milestone3 test_high_temp_enhancements test_surface_heightfield test_silicon_diamond test_he_silicon_bubbles test_he_metals_bubbles; do ./build/$t >/dev/null && { p=$((p+1)); echo "[PASS] $t"; } || echo "[FAIL] $t"; done; echo "$p/8 PASS"
+```
+
+| Gate Target | Coverage |
+| :--- | :--- |
+| `test_milestone1` | Analytical Laguerre-Voronoi tiling, `uint32_t` patch scaling, `+X` depth tiling, `.euler` remapping |
+| `test_milestone2` | 27-neighbor graph thermal spikes, 1D loop glide/Bai emission, 4-regime $S_{\text{GB}}(\Delta\theta)$ |
+| `test_milestone3` | Phase 4B displacement-triggered rebaking, grain dissolution, open-surface & image-force sinks |
+| `test_high_temp_enhancements` | Debye $\nu_0$, Stage V $K_{\text{net}}$, Water-Filling SIA absorption, Stage 3D climb, HCP `<a>`/`<c>` |
+| `test_surface_heightfield` | 2D dynamic surface $h(v,w,t)$, downhill funneling, BH/ES/Mullins FFT PDE, receding sweeps |
+| `test_silicon_diamond` | 121-pt $T_d$ anisotropy, $\text{B}\to\text{Si}$ channeling, 3D `AmorphizationField`, SPER `"+1"`, Orchard flow |
+| `test_he_silicon_bubbles` | $\text{He}\to\text{Si}$ Carnahan–Starling EoS, cap blister rupture, loop punching, permeation & TDS |
+| `test_he_metals_bubbles` | $\text{He}\to\text{W/Fe/Cu/Ni/Ti}$ self-trapping, trap mutation, GB lenticular bubbles & anisotropic LP |
+
+Optional Python CLI sanity check:
+```powershell
+python tests/test_cumulative_physics.py
+```
+
+---
+
+## 4. Documentation & Repository Map
+
+- **[User Manual](User_Manual.md):** Complete CLI flag reference, physics controls, output file schemas, and element library summary.
+- **[Architecture Map](architecture_map.md):** Module-by-module C++20 code structure and data-flow manifest.
+- **[Detailed Physics Models](detailed_physics_models.md):** Governing equations, thermodynamic scaling laws, and literature citations.
+- **[Element Properties Library](SUPPORT/data_tables/element_properties_library.md):** 92-element parameter table (backed by [src/core/elements_database.json](src/core/elements_database.json)).
+- **License:** [Apache-2.0](LICENSE)

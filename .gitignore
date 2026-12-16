@@ -1,0 +1,34 @@
+# Build directories & binaries
+build/
+*.exe
+*.obj
+*.pdb
+*.ilk
+
+# Simulation & test runtime outputs
+!CMakeLists.txt
+depths.txt
+trajectories.txt
+defect_profile.txt
+cluster_distribution.txt
+subdomains.txt
+subdomain_centers.txt
+subdomain_inter_distances.txt
+subdomain_intra_distances.txt
+subdomain_morphology.txt
+cascade_overlap.txt
+ion_defects.txt
+ion_clusters.txt
+molten_cells_*.txt
+cumulative_*.txt
+cumulative_*.vtk
+evolved_poly.seed
+evolved_poly.euler
+evolved_poly_grain_map.txt
+evolved_poly_seed.dump
+test_he_metals_gate*/
+test_tmp_*
+
+# Python caches
+__pycache__/
+*.pyc
