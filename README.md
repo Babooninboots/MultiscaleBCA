@@ -1,8 +1,8 @@
-# BCA Simulator (Core CLI Engine)
+# MultiscaleBCA (BCA Simulator v1.0 — Core CLI Engine)
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
+**MultiscaleBCA** is an Apache-2.0 open-source, multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
 
 ![Multiscale Binary Collision Approximation (BCA) Simulator: Layered Architecture & Coupling Paradigms](docs/fig1_architecture.jpg)
 

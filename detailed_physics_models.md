@@ -1,6 +1,6 @@
-# Comprehensive Physics Models & Governing Equations of the BCA Simulator
+# MultiscaleBCA (BCA Simulator v1.0) — Comprehensive Physics Models & Governing Equations
 
-This technical document provides an exhaustive reference for the physical models, numerical equations, thermodynamic scaling laws, and morphological algorithms implemented in the BCA (Binary Collision Approximation) multi-scale damage simulator.
+This technical document provides an exhaustive reference for the physical models, numerical equations, thermodynamic scaling laws, and morphological algorithms implemented in **MultiscaleBCA** (the BCA Simulator multi-scale radiation damage engine).
 
 ---
 

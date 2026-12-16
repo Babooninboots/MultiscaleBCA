@@ -173,7 +173,7 @@ Pure keyword flags provide complete, self-documenting control over beam geometry
 
 > [!NOTE]
 > **Coordinate Frame & Lateral Periodic Boundary Conditions:**
-> In BCA Simulator, coordinates are strictly defined as follows:
+> In MultiscaleBCA, coordinates are strictly defined as follows:
 > - **Penetration Depth ($+X$ / $\hat{\mathbf{u}}$)**: The target occupies the positive half-space $x \ge 0$. Ion cascades and atomic displacements propagate freely into the target along depth $+X$. Depth boundaries remain open (unbounded semi-infinite medium; sputtered atoms exit across $x = 0$). In polycrystalline targets, depth $+X$ unit-cell indexing wraps collision-partner lookups periodically across repeated microstructure blocks.
 > - **Lateral Surface Plane ($Y, Z$ / $\hat{\mathbf{v}}, \hat{\mathbf{w}}$)**: Orthogonal to the depth penetration vector. When flux-driven periodic boundary conditions are active (`--flux`), Periodic Boundary Conditions (PBC) wrap defects across the lateral cross-sectional footprint $A = L_y \times L_z$ over $y \in [-L_y/2, L_y/2)$ and $z \in [-L_z/2, L_z/2)$.
 > - **CLI Alignment**: To eliminate cognitive conflict with depth $X$, `--box-ly` ($Y$-length) and `--box-lz` ($Z$-length) are the primary flags. Legacy syntax `--box-lx` and `--box-ly` remains fully supported for backward compatibility.

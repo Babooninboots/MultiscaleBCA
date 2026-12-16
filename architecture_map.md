@@ -1,6 +1,6 @@
-# BCA Simulator - Comprehensive Architecture & Function Map
+# MultiscaleBCA (BCA Simulator v1.0) — Comprehensive Architecture & Function Map
 
-The **BCA Simulator** is a high-performance, multithreaded Binary Collision Approximation (BCA) and continuous pseudo-MD radiation damage engine written in modern C++ (C++20) with a native command-line interface (CLI).
+**MultiscaleBCA** (the core CLI engine of the **BCA Simulator**) is a high-performance, multithreaded Binary Collision Approximation (BCA) and continuous pseudo-MD radiation damage engine written in modern C++ (C++20) with a native command-line interface (CLI).
 
 The software pipeline bridges atomic ballistic scattering, crystallographic ion channeling, thermal spike melting, topological subcascade segmentation, non-linear shockwave interference, point-defect clustering, high-dose cumulative cascade overlap, and inter-cascade temporal evolution with exact integer mass conservation.
 
