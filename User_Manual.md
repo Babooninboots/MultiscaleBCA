@@ -1,6 +1,10 @@
-# BCA Simulator - Complete User Manual
+# MultiscaleBCA (BCA Simulator v1.0) — Complete CLI User Manual
 
-The **BCA Simulator** is an advanced, multithreaded Binary Collision Approximation (BCA) and continuous pseudo-MD radiation damage engine. It models ion-matter interactions, crystallographic channeling, thermal spike melting, subcascade fragmentation, non-linear shockwave interference, and high-dose cumulative microstructural evolution from 1 keV to 1000 keV.
+**MultiscaleBCA** is the open-source (Apache-2.0) **C++20 / OpenMP** command-line core of the BCA Simulator: a multithreaded **Binary Collision Approximation (BCA)** and continuous **pseudo-MD** radiation damage engine spanning five coupled multiscale layers from ballistic scattering ($10^{-15}\text{ s}$) to high-dose microstructural, surface, and thermal annealing evolution ($10^2\text{ s}$) across $0.1\text{ keV}$–$1\text{ MeV}$.
+
+It supports **amorphous media**, **crystalline BCC/FCC/HCP metals**, **voxel-free Laguerre-Voronoi polycrystals** with dynamic grain boundary co-evolution, and **covalent diamond-cubic Silicon ($Z=14$)**—coupling 32-pt MAGIC ZBL scattering, dual-channel electronic stopping, 3D Gaussian thermal spikes, $O(N)$ EDT subcascade fragmentation, crystal-dispatched loop collapse and dislocation reaction networks, 2D spectral surface morphology (`h(v,w,t)`), 3D amorphization/SPER/`{311}` EOR kinetics, and Carnahan–Starling helium nanobubble/TDS & isochronal resistivity recovery under strict runtime conservation audits.
+
+> For a 5-minute quickstart and the `8/8 PASS` gate suite command, see [README.md](README.md). For code module details and governing equations, see [architecture_map.md](architecture_map.md) and [detailed_physics_models.md](detailed_physics_models.md).
 
 ---
 
