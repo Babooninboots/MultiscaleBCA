@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite both the software release and the accompanying methodological tutorial review."
+type: software
+title: "MultiscaleBCA: Multiscale Binary Collision Approximation Simulator for Radiation Damage and Surface Evolution"
+version: 1.0.0
+date-released: 2026-12-16
+doi: 10.5281/zenodo.25303712
+url: "https://github.com/Babooninboots/MultiscaleBCA"
+repository-code: "https://github.com/Babooninboots/MultiscaleBCA"
+license: Apache-2.0
+authors:
+  - family-names: Zhang
+    given-names: Yang
+    email: zhangyang8902@gmail.com
+    affiliation: "Independent Researcher, Bristow, Virginia, USA"
+keywords:
+  - binary collision approximation
+  - radiation damage
+  - thermal spike
+  - Laguerre-Voronoi polycrystal
+  - dislocation loops
+  - surface morphology
+  - silicon amorphization
+  - helium bubbles
+abstract: >-
+  MultiscaleBCA is a multithreaded C++20/OpenMP command-line core for coupled
+  binary collision approximation (BCA) and pseudo-MD radiation damage simulations,
+  spanning femtosecond ballistic cascades to continuum microstructure, dislocation-loop
+  networks, dense-voxel-free Laguerre-Voronoi polycrystals, 2D spectral surface PDE
+  evolution, covalent silicon amorphization, and Carnahan-Starling helium nanobubble
+  kinetics under five orthogonal runtime conservation invariants.
+references:
+  - type: article
+    title: "Multiscale Binary Collision Approximation Simulators for Radiation Damage and Surface Evolution: Transferable Coupling Paradigms, Dense-Voxel-Free Microstructures, Spectral Topography, and Conservation-Driven Verification"
+    authors:
+      - family-names: Zhang
+        given-names: Yang
+        email: zhangyang8902@gmail.com
+        affiliation: "Independent Researcher, Bristow, Virginia, USA"
+    doi: 10.5281/zenodo.25303712
+    year: 2026
+    url: "https://doi.org/10.5281/zenodo.25303712"
