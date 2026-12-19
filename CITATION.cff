@@ -37,6 +37,13 @@ references:
         given-names: Yang
         email: zhangyang8902@gmail.com
         affiliation: "Independent Researcher, Bristow, Virginia, USA"
-    doi: 10.5281/zenodo.25303712
+    journal: "arXiv preprint arXiv:2612.27811"
     year: 2026
-    url: "https://doi.org/10.5281/zenodo.25303712"
+    url: "https://arxiv.org/abs/2612.27811"
+    identifiers:
+      - type: other
+        value: "arXiv:2612.27811"
+        description: "arXiv e-print"
+      - type: doi
+        value: 10.5281/zenodo.25303712
+        description: "Archived release and benchmark data on Zenodo"
