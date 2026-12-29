@@ -2,6 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/Release-v1.1.0-informational.svg)](https://github.com/Babooninboots/MultiscaleBCA/releases/tag/v1.1.0)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25739823.svg)](https://doi.org/10.5281/zenodo.25739823)
 
 **MultiscaleBCA** is an Apache-2.0 open-source, multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
 
@@ -99,4 +100,8 @@ python tests/test_cumulative_physics.py
 - **[Viscoelastic & Noble-Gas Benchmark Package (`viscoelastic/`)](viscoelastic/README.md):** Open reproduction scripts, 10-seed ablation and Deborah phase-diagram CSVs, high-fluence $10^{17}\text{ cm}^{-2}$ micro-patch and $40 \times 40\text{ nm}^2$ datasets, representative 2D height fields, and publication figures (`Fig1`–`Fig6`, `FigS1`–`FigS2`).
 - **[Validation Evidence Catalog](Validation/EVIDENCE_CATALOG.md):** 13 benchmark & ablation suites, 17 Markdown reports, CSV matrices, and 300-DPI validation figures (`Validation/`).
 - **[Element Properties Library](SUPPORT/data_tables/element_properties_library.md):** 92-element parameter table (backed by [src/core/elements_database.json](src/core/elements_database.json)).
+- **Archived Releases (Zenodo):**
+  - **v1.1.0** (Two-Window Viscoelastic Surface Rheology & Open Benchmark Data): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25739823.svg)](https://doi.org/10.5281/zenodo.25739823) (`doi: 10.5281/zenodo.25739823`)
+  - **v1.0.0** (Core MultiscaleBCA Release & Methodological Review, [arXiv:2612.27811](https://arxiv.org/abs/2612.27811)): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303712.svg)](https://doi.org/10.5281/zenodo.25303712) (`doi: 10.5281/zenodo.25303712`)
+- **Citation Metadata:** See [CITATION.cff](CITATION.cff).
 - **License:** [Apache-2.0](LICENSE)
