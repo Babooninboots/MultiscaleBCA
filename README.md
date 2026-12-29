@@ -1,8 +1,8 @@
 # MultiscaleBCA (v1.1.0 — Core CLI Engine)
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-informational.svg)](https://github.com/Babooninboots/MultiscaleBCA/releases/tag/v1.1.0)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25739823.svg)](https://doi.org/10.5281/zenodo.25739823)
+[![Release](https://img.shields.io/github/v/release/Babooninboots/MultiscaleBCA?label=Release&color=007ec6)](https://github.com/Babooninboots/MultiscaleBCA/releases/latest)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303711.svg)](https://doi.org/10.5281/zenodo.25303711)
 
 **MultiscaleBCA** is an Apache-2.0 open-source, multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
 
