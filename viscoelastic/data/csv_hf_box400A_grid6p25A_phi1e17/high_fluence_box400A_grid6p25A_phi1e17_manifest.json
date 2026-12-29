@@ -1,0 +1,24 @@
+{
+  "created_at": "2026-12-28T22:34:20.516416",
+  "tag": "box400A_grid6p25A_phi1e17",
+  "git_commit": "unknown",
+  "seeds": [
+    2026
+  ],
+  "models": [
+    "newtonian",
+    "corotational_jeffreys",
+    "convected_jeffreys"
+  ],
+  "num_ions": 1600000,
+  "log_interval": 10,
+  "box_A": 400.0,
+  "surface_grid_A": 6.25,
+  "flux": 1000000000000000.0,
+  "fluence_cm2": 1e+17,
+  "workers": 3,
+  "total_runs": 3,
+  "host_cons_pass_total": 3,
+  "max_surf_vol_err_A3": 6.28307e-05,
+  "elapsed_s": 1.13
+}

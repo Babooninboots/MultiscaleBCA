@@ -20,6 +20,7 @@ public:
 
     void set_defect_registry(const PersistentDefectRegistry* reg) override;
     void set_amorphization_field(const AmorphizationField* af) override;
+    void seed_thread_rng(uint32_t seed) override;
 
     std::tuple<double, double, double> get_next_collision(
         const Particle& p, 

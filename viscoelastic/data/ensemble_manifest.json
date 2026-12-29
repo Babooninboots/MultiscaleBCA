@@ -1,0 +1,25 @@
+{
+  "created_at": "2026-12-28T20:39:01.391982",
+  "git_commit": "118874a",
+  "executable": "G:\\Files\\Projects\\BCA_Simulator\\BCA_working\\build\\Release\\bca_simulator.exe",
+  "seeds": [
+    2026,
+    2027,
+    3037,
+    4049,
+    5059,
+    6067,
+    7079,
+    8087,
+    9091,
+    10099
+  ],
+  "n_seeds": 10,
+  "total_cumulative_runs": 1400,
+  "total_single_event_runs": 280,
+  "host_cons_pass_total": 1400,
+  "he_cons_pass_total": 1400,
+  "max_surf_vol_err_A3": 2.43108e-09,
+  "purity_clean_total": 280,
+  "extra_9_seeds_elapsed_s": 1.16
+}

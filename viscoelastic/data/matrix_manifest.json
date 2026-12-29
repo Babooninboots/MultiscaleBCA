@@ -1,0 +1,15 @@
+{
+  "created_at": "2026-12-25T12:26:20.962961",
+  "git_commit": "87095f2",
+  "executable": "G:\\Files\\Projects\\BCA_Simulator\\BCA_working\\build\\Release\\bca_simulator.exe",
+  "total_cumulative_cells": 124,
+  "suites": {
+    "suite1a_ar_si": 12,
+    "suite1b_he_targets": 32,
+    "suite2a_de_phase": 36,
+    "suite2b_envelope": 3,
+    "suite3a_angle_sweep": 30,
+    "suite3b_high_fluence_afm": 3,
+    "suite3c_cross_material": 8
+  }
+}

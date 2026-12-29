@@ -1,4 +1,4 @@
-# MultiscaleBCA — Comprehensive Element Properties & Radiation Damage Library
+# Comprehensive Element Properties & Radiation Damage Library
 
 This library compiles essential elemental, crystallographic, radiation damage threshold, point-defect migration, and thermodynamic properties for materials science and binary collision approximation (BCA) simulations.
 

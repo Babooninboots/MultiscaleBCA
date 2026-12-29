@@ -102,3 +102,10 @@ double BoundaryManager::get_depth_below_surface_A(const Vector3D& pos) const {
     }
     return pos.dot(u_axis);
 }
+
+double BoundaryManager::get_mass_depth_below_surface_A(const Vector3D& pos) const {
+    if (surface_field) {
+        return surface_field->get_mass_depth_below_surface_A(pos);
+    }
+    return pos.dot(u_axis);
+}

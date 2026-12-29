@@ -4,6 +4,7 @@
 #include "../core/MaterialDatabase.hpp"
 #include "../target/PersistentDefectRegistry.hpp"
 #include "BoundaryManager.hpp"
+#include "SurfaceHeightField.hpp"
 
 class PolyCrystalTopology;
 class GrainBoundaryStateRegistry;
@@ -42,6 +43,15 @@ public:
 
     void set_beam_active(bool active) {
         beam_active = active;
+    }
+
+    void set_viscoelastic_window_params(const ViscoelasticParams& params, bool active) {
+        ve_window_params = params;
+        has_ve_window_params = active;
+    }
+
+    const ViscoelasticTelemetry& get_last_ve_telemetry() const {
+        return last_ve_telemetry;
     }
 
     double get_effective_temperature_K() const {
@@ -119,4 +129,7 @@ private:
     double override_temp_K{-1.0};
     bool beam_active{true};
     int64_t last_step_he_outgassed{0};
+    ViscoelasticParams ve_window_params;
+    bool has_ve_window_params{false};
+    ViscoelasticTelemetry last_ve_telemetry;
 };

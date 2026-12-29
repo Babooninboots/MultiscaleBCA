@@ -116,4 +116,8 @@ public:
     static double get_surface_energy_eV_A2(const MaterialProperties& props);
     static HeliumMaterialParams get_helium_params(int Z);
     static ElasticConstantsGPa get_elastic_constants_GPa(int Z);
+
+    // Thermal-spike diffusivity D_th [cm^2/s] and transient fluidized-layer zero-shear viscosity [Pa*s]
+    static double get_thermal_diffusivity_cm2_s(const MaterialProperties& props, bool is_amorphous = false);
+    static double get_default_spike_viscosity_Pa_s(const MaterialProperties& props);
 };

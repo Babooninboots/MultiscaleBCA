@@ -26,6 +26,7 @@ public:
 
     virtual ~ITarget() = default;
     virtual void set_rng_seed(uint32_t /*seed*/) {}
+    virtual void seed_thread_rng(uint32_t /*seed*/) {}
     virtual void set_defect_registry(const PersistentDefectRegistry* /*reg*/) {}
     virtual void set_amorphization_field(const AmorphizationField* /*af*/) {}
     virtual std::tuple<double, double, double> get_next_collision(const Particle& p, double mu, double hot_cross_section_factor) = 0;

@@ -467,3 +467,53 @@ void ThermalSpikeGrid::export_cells(int ion_index, const std::string& filename) 
     }
 }
 
+double ThermalSpikeGrid::compute_surface_spike_radius_A(
+    double depth_cutoff_A,
+    double fallback_min_A,
+    const std::function<double(const Vector3D&)>& depth_fn
+) const {
+    double e_sum = 0.0;
+    Vector3D centroid{0.0, 0.0, 0.0};
+    struct SurfCell {
+        Vector3D pos;
+        double e;
+    };
+    std::vector<SurfCell> active_cells;
+    active_cells.reserve(grid.size());
+
+    for (const auto& [cell, e_dep] : grid) {
+        if (e_dep <= 0.0) continue;
+        Vector3D c_pos{
+            (static_cast<double>(cell.x) + 0.5) * cell_size,
+            (static_cast<double>(cell.y) + 0.5) * cell_size,
+            (static_cast<double>(cell.z) + 0.5) * cell_size
+        };
+        double d_below = depth_fn ? depth_fn(c_pos) : c_pos.x;
+        if (d_below >= -cell_size && d_below <= depth_cutoff_A) {
+            e_sum += e_dep;
+            centroid += c_pos * e_dep;
+            active_cells.push_back({c_pos, e_dep});
+        }
+    }
+
+    double r_floor = std::max(1.0, fallback_min_A);
+    if (e_sum <= 1.0e-12 || active_cells.empty()) {
+        return r_floor;
+    }
+
+    centroid = centroid * (1.0 / e_sum);
+    double r2_sum = 0.0;
+    for (const auto& sc : active_cells) {
+        Vector3D diff = sc.pos - centroid;
+        r2_sum += sc.e * diff.length_squared();
+    }
+    double r_gyr = std::sqrt(r2_sum / e_sum);
+
+    // Equivalent molten-sphere radius from deposited nuclear energy and local melting enthalpy density
+    double em_density = (cell_volume > 1.0e-12 && E_m > 1.0e-12) ? (E_m / cell_volume) : 0.05;
+    double vol_eq = (e_sum * eta_eph) / std::max(1.0e-6, em_density);
+    double r_melt = std::cbrt((3.0 * vol_eq) / (4.0 * M_PI));
+
+    return std::max({r_floor, r_gyr, r_melt});
+}
+

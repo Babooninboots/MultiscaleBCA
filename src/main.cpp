@@ -105,6 +105,16 @@ int main(int argc, char* argv[]) {
                       << "  --surface-es-barrier <eV>   Ehrlich-Schwoebel step barrier E_ES in eV (<0 = 0.04*E_coh; 0=off)\n"
                       << "  --surface-es-strength <val> Ehrlich-Schwoebel mounding destabilization strength (default: 0.06; 0=off)\n"
                       << "  --surface-es-slope-sat <val> Ehrlich-Schwoebel conserved saturation slope s_0 (default: 0.65)\n"
+                      << "  --surface-rheology <mode>   Surface rheology: newtonian | corotational_jeffreys | convected_jeffreys\n"
+                      << "  --visc-lambda1 <s>          Viscoelastic relaxation time lambda_1 in seconds (default: 0)\n"
+                      << "  --visc-beta <val>           Jeffreys retardation ratio beta = lambda_2 / lambda_1 in (0,1) (default: 0.10)\n"
+                      << "  --visc-de-target <De>       Target Deborah number De = lambda_1 / t_spike override (<0 = use lambda1)\n"
+                      << "  --visc-eta0 <Pa*s>          Zero-shear viscoelastic film viscosity override (<0 = auto)\n"
+                      << "  --visc-film-thickness <A>   Viscoelastic film thickness h_eff override in A (<0 = auto h_a / R_s)\n"
+                      << "  --spike-dth <cm^2/s>        Thermal-spike diffusivity D_th override (<0 = DB auto)\n"
+                      << "  --spike-envelope <shape>    Temporal loading envelope: exp | gauss | step (default: exp)\n"
+                      << "  --spike-substeps <N>        Temporal substeps per spike & rebound window (default: 16)\n"
+                      << "  --visc-amorph-only          Gate Window I/II viscoelasticity on AmorphizationField != nullptr\n"
                       << "  --he-self-trapping / --no-he-self-trapping  Toggle metallic interstitial He self-trapping & TM\n"
                       << "  --he-tm-bulk <N>          Override bulk He trap-mutation size threshold (default: DB auto)\n"
                       << "  --he-gb-seg-ev <eV>       Override HAGB He segregation energy (default: DB auto)\n"
@@ -126,7 +136,8 @@ int main(int argc, char* argv[]) {
                       << "  --export-ovito / --no-export-ovito  Toggle OVITO & evolved poly exports\n"
                       << "  --export-subdomains       Export cumulative_subdomains.txt & cumulative_damage_depth.txt\n"
                       << "  --seed <N>                Explicit RNG seed for independent stochastic sampling\n"
-                      << "  --evo-interval <N>        Snapshot export interval in ions (0 = final only)\n";
+                      << "  --evo-interval <N>        Snapshot export interval in ions (0 = final only)\n"
+                      << "  --log-interval <K|auto>   Dose/rheology log interval in ions (default: 1; auto: max(1,N/2000) for N>10000)\n";
             return 0;
         }
     }
@@ -318,6 +329,13 @@ int main(int argc, char* argv[]) {
             config.has_rng_seed = true;
         } else if ((arg == "--evo-interval" || arg == "--dump-evo-interval") && a + 1 < argc) {
             config.dump_evo_interval = std::stoi(argv[++a]);
+        } else if (arg == "--log-interval" && a + 1 < argc) {
+            std::string li_str = argv[++a];
+            if (li_str == "auto" || li_str == "0") {
+                config.log_interval = 0;
+            } else {
+                config.log_interval = std::max(1, std::stoi(li_str));
+            }
         } else if (arg == "--gb-s-hagb" && a + 1 < argc) {
             config.gb_s_hagb_nm2 = std::stod(argv[++a]);
         } else if (arg == "--gb-s-sigma3" && a + 1 < argc) {
@@ -372,6 +390,44 @@ int main(int argc, char* argv[]) {
             config.surface_es_strength = std::max(0.0, std::stod(argv[++a]));
         } else if (arg == "--surface-es-slope-sat" && a + 1 < argc) {
             config.surface_es_slope_sat = std::max(0.05, std::stod(argv[++a]));
+        } else if (arg == "--surface-rheology" && a + 1 < argc) {
+            std::string r_str = argv[++a];
+            if (r_str == "corotational_jeffreys" || r_str == "corotational" || r_str == "cj") {
+                config.surface_rheology = SurfaceRheologyModel::COROTATIONAL_JEFFREYS;
+            } else if (r_str == "convected_jeffreys" || r_str == "oldroyd_b" || r_str == "oldroyd-b" || r_str == "convected") {
+                config.surface_rheology = SurfaceRheologyModel::CONVECTED_JEFFREYS;
+            } else {
+                config.surface_rheology = SurfaceRheologyModel::NEWTONIAN_ORCHARD;
+            }
+        } else if (arg == "--visc-lambda1" && a + 1 < argc) {
+            config.visc_lambda1_s = std::max(0.0, std::stod(argv[++a]));
+        } else if (arg == "--visc-beta" && a + 1 < argc) {
+            config.visc_beta = std::clamp(std::stod(argv[++a]), 1.0e-3, 0.999);
+        } else if (arg == "--visc-de-target" && a + 1 < argc) {
+            config.visc_de_target = std::stod(argv[++a]);
+        } else if (arg == "--visc-eta0" && a + 1 < argc) {
+            config.visc_eta0_Pa_s = std::stod(argv[++a]);
+        } else if (arg == "--visc-film-thickness" && a + 1 < argc) {
+            config.visc_film_thickness_A = std::stod(argv[++a]);
+        } else if (arg == "--visc-amorph-only") {
+            config.visc_amorph_only = true;
+        } else if (arg == "--no-visc-amorph-only") {
+            config.visc_amorph_only = false;
+        } else if (arg == "--spike-dth" && a + 1 < argc) {
+            config.spike_dth_cm2_s = std::stod(argv[++a]);
+        } else if (arg == "--spike-envelope" && a + 1 < argc) {
+            std::string e_str = argv[++a];
+            if (e_str == "gauss" || e_str == "gaussian") {
+                config.spike_envelope = SpikeEnvelopeType::GAUSS;
+            } else if (e_str == "step" || e_str == "box") {
+                config.spike_envelope = SpikeEnvelopeType::STEP;
+            } else {
+                config.spike_envelope = SpikeEnvelopeType::EXP;
+            }
+        } else if (arg == "--spike-substeps" && a + 1 < argc) {
+            config.spike_substeps = std::clamp(std::stoi(argv[++a]), 1, 128);
+        } else if (arg == "--log-interval" && a + 1 < argc) {
+            config.log_interval = std::max(0, std::stoi(argv[++a]));
         } else if (arg == "--energy-kev" && a + 1 < argc) {
             config.incident_energy = std::stod(argv[++a]) * 1000.0;
         } else if (arg == "--mode" && a + 1 < argc) {

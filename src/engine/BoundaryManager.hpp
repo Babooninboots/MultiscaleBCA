@@ -19,6 +19,7 @@ public:
     double get_surface_height_A(const Vector3D& pos) const;
     Vector3D get_surface_normal(const Vector3D& pos) const;
     double get_depth_below_surface_A(const Vector3D& pos) const;
+    double get_mass_depth_below_surface_A(const Vector3D& pos) const;
 
     // Apply boundary wrapping to a position (periodic in lateral surface plane Y, Z; open along depth axis +X)
     Vector3D apply_boundary(const Vector3D& pos) const;

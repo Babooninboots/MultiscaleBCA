@@ -19,6 +19,7 @@ struct CascadeSurfaceRecord {
     double primary_final_E{0.0};
     int num_backscattered{0};
     int num_sputtered{0};
+    int num_ballistic_displacements{0};
     std::vector<Vector3D> sputter_vac_positions;
     std::vector<Vector3D> sputter_exit_positions;
 };

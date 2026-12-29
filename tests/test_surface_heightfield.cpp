@@ -188,7 +188,7 @@ static void test_end_to_end_erosion_and_thermal_smoothing() {
     auto run_case = [](double temp_K, SurfaceStatistics& out_stats, int64_t& out_sput, double& out_vol_err, bool check_exports) {
         SimulationConfig cfg;
         cfg.incident_energy = 3000.0; // 3 keV Fe -> Fe: strong near-surface sputtering
-        cfg.num_ions = 80;
+        cfg.num_ions = 120;
         cfg.temperature_K = temp_K;
         cfg.cumulative_mode = true;
         cfg.flux_defined = true;
@@ -242,7 +242,7 @@ static void test_end_to_end_erosion_and_thermal_smoothing() {
               << " A | Rq=" << st_1050.rms_roughness_Rq_A << " A | Rz=" << st_1050.peak_valley_Rz_A
               << " A | vol_err=" << verr_1050 << " A^3\n";
 
-    require(sput_300 > 50, "3 keV Fe 80-ion run should produce substantial sputtering (>50 atoms)");
+    require(sput_300 > 50, "3 keV Fe 120-ion run should produce substantial sputtering (>50 atoms)");
     require(verr_300 < 1.0e-6 && verr_1050 < 1.0e-6, "Macroscopic surface volume balance must hold to < 1e-6 A^3");
     require(st_300.rms_roughness_Rq_A > 1.0e-3, "300 K sputtering must develop non-zero surface roughness");
     require(st_1050.rms_roughness_Rq_A < st_300.rms_roughness_Rq_A, "1050 K Mullins thermal diffusion must smooth roughness relative to 300 K");

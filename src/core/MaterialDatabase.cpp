@@ -1390,3 +1390,50 @@ ElasticConstantsGPa MaterialDatabase::get_elastic_constants_GPa(int Z) {
         }
     }
 }
+
+double MaterialDatabase::get_thermal_diffusivity_cm2_s(const MaterialProperties& props, bool is_amorphous) {
+    if (props.Z == 14) {
+        // Amorphous Si phonon-glass limit (~0.015 cm^2/s) vs crystalline Si (~0.88 cm^2/s)
+        return is_amorphous ? 0.015 : 0.88;
+    }
+    if (is_amorphous) {
+        // Disordered / molten spike thermal diffusivity: D_th ~ (1/3) * C_s * d_NN
+        double cs_cm_s = (props.C_s > 100.0) ? (props.C_s * 100.0) : 3.5e5;
+        double d_nn_cm = get_nearest_neighbor_A(props) * 1.0e-8;
+        return std::clamp((1.0 / 3.0) * cs_cm_s * d_nn_cm, 0.005, 0.35);
+    }
+    switch (props.Z) {
+        case 74: return 0.66; // W
+        case 26: return 0.23; // Fe
+        case 29: return 1.11; // Cu
+        case 28: return 0.23; // Ni
+        case 22: return 0.09; // Ti
+        case 13: return 0.97; // Al
+        case 79: return 1.27; // Au
+        case 42: return 0.54; // Mo
+        case 47: return 1.74; // Ag
+        case 32: return 0.36; // Ge
+        default: {
+            double cs_cm_s = (props.C_s > 100.0) ? (props.C_s * 100.0) : 3.5e5;
+            double d_nn_cm = get_nearest_neighbor_A(props) * 1.0e-8;
+            return std::clamp((5.0 / 3.0) * cs_cm_s * d_nn_cm, 0.05, 1.80);
+        }
+    }
+}
+
+double MaterialDatabase::get_default_spike_viscosity_Pa_s(const MaterialProperties& props) {
+    if (props.bonding == BondingType::COVALENT_SEMICONDUCTOR) {
+        // High-temperature quenched/viscoplastic a-Si spike zone (~1.0 Pa*s baseline if uncoupled from flux)
+        return 1.0;
+    }
+    // Transient molten/fluidized metallic thermal-spike viscosity (liquid metal scale ~ 3e-3 - 1e-2 Pa*s)
+    switch (props.Z) {
+        case 29: return 4.0e-3; // Cu
+        case 79: return 5.0e-3; // Au
+        case 26: return 6.0e-3; // Fe
+        case 28: return 5.5e-3; // Ni
+        case 22: return 4.5e-3; // Ti
+        case 74: return 8.0e-3; // W
+        default: return 5.0e-3;
+    }
+}

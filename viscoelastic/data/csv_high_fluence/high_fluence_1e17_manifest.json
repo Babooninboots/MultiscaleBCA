@@ -1,0 +1,23 @@
+{
+  "created_at": "2026-12-28T22:23:18.964889",
+  "git_commit": "unknown",
+  "seeds": [
+    2026,
+    2027,
+    3037,
+    4049,
+    5059
+  ],
+  "models": [
+    "newtonian",
+    "corotational_jeffreys",
+    "convected_jeffreys"
+  ],
+  "num_ions": 40960,
+  "box_A": 64.0,
+  "fluence_cm2": 1e+17,
+  "total_runs": 15,
+  "host_cons_pass_total": 15,
+  "max_surf_vol_err_A3": 1.43889e-07,
+  "elapsed_s": 1.85
+}

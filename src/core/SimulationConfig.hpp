@@ -6,6 +6,18 @@
 #include <optional>
 #include "MaterialDatabase.hpp"
 
+enum class SurfaceRheologyModel {
+    NEWTONIAN_ORCHARD = 0,
+    COROTATIONAL_JEFFREYS = 1,
+    CONVECTED_JEFFREYS = 2
+};
+
+enum class SpikeEnvelopeType {
+    EXP = 0,
+    GAUSS = 1,
+    STEP = 2
+};
+
 struct SimulationConfig {
     double incident_energy = 10000.0;
     int ion_Z = -1;                  // Incident projectile atomic number (<0 = self-ion target->Z)
@@ -95,6 +107,18 @@ struct SimulationConfig {
     double surface_es_barrier_eV = -1.0;         // Ehrlich-Schwoebel step-edge barrier E_ES in eV (<0 = 0.04 * E_coh; 0 = disabled)
     double surface_es_strength = 0.06;           // Dimensionless Ehrlich-Schwoebel mounding destabilization strength relative to D_s(T)
     double surface_es_slope_sat = 0.65;          // Conserved Villain/Siegert-Plischke ES saturation slope s_0
+
+    // Viscoelastic surface rheology & temporal envelope parameters (Open Transport Letter upgrade)
+    SurfaceRheologyModel surface_rheology = SurfaceRheologyModel::NEWTONIAN_ORCHARD; // Default bit-identical Newtonian Orchard
+    double visc_lambda1_s = 0.0;                 // Viscoelastic relaxation time lambda_1 (s; <=0 uses visc_de_target * t_spike)
+    double visc_beta = 0.10;                     // Retardation-to-relaxation ratio beta = lambda_2 / lambda_1 = eta_s / eta_0 in (0, 1)
+    double visc_de_target = -1.0;                // Direct Deborah number De_spike = lambda_1 / t_spike override (<0 = use visc_lambda1_s)
+    double visc_eta0_Pa_s = -1.0;                // Explicit zero-shear film viscosity eta_0 override (Pa*s; <0 = auto)
+    double visc_film_thickness_A = -1.0;         // Explicit viscoelastic flow layer thickness h_eff override (A; <0 = auto h_a / R_s)
+    double spike_dth_cm2_s = -1.0;               // Thermal spike diffusivity D_th override (cm^2/s; <0 = MaterialDatabase auto)
+    SpikeEnvelopeType spike_envelope = SpikeEnvelopeType::EXP; // Temporal loading envelope across [0, t_spike]
+    int spike_substeps = 16;                     // Temporal substeps across Window I [0, t_spike] and elastic rebound window
+    bool visc_amorph_only = false;               // Phase-gated Window I/II viscoelasticity (only active when AmorphizationField exists)
 
     // Two-stage BCC vacancy loop collapse parameters
     double vloop_in_cascade_beta0 = 0.30; // Saturation efficiency beta_0 for in-cascade direct collapse
@@ -245,6 +269,7 @@ struct SimulationConfig {
     bool has_rng_seed = false;              // True when explicit RNG seed is passed (--seed <N>)
     uint32_t rng_seed = 0;                  // Explicit RNG seed offset for independent cascades at fixed incidence
     int dump_evo_interval = 0;              // Intermediate microstructure/OVITO snapshot interval in ions (0 = final only)
+    int log_interval = 1;                   // Logging interval for cumulative_dose_evolution/rheology (1=every ion; 0=auto for N>10000)
 
     // Phase 2B v2.0: Thermodynamic GB scaling & dual-step polarized partition parameters
     double gb_s_hagb_nm2 = 6.50;            // HAGB plateau thermodynamic scaling S_HAGB (nm^-2; 0.065 A^-2)

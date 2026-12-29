@@ -316,6 +316,9 @@ void CascadeEngine::simulate_cascade(
                                   * ed_scale_factor;
 
                 if (T_k > dynamic_Ed) {
+                    if (surface_rec) {
+                        surface_rec->num_ballistic_displacements += 1;
+                    }
                     // Lattice binding energy E_b expended locally to break site bonds (Robinson & Torrens, 1974)
                     double E_b = std::min(target_props.E_coh, dynamic_Ed);
                     deposit_nuc(birth_pos, E_b);
@@ -417,6 +420,9 @@ std::vector<double> CascadeEngine::run() {
     #pragma omp parallel for
     for (int i = 0; i < config.num_ions; ++i) {
         unsigned int seed_val = (config.has_rng_seed ? (config.rng_seed + 12345u) : 12345u) + i * 1999u;
+        if (config.has_rng_seed) {
+            target->seed_thread_rng(config.rng_seed * 2654435761u + static_cast<uint32_t>(i) * 1013904223u + 42u);
+        }
         auto get_rand = [&]() {
             seed_val = (1103515245 * seed_val + 12345) & 0x7fffffff;
             return static_cast<double>(seed_val) / 2147483648.0;
@@ -447,7 +453,8 @@ std::vector<double> CascadeEngine::run() {
         }
         
         int gridless_subcascades = 0;
-        simulate_cascade(i, primary, local_depths, local_ss, grid, gridless_subcascades);
+        CascadeSurfaceRecord single_surf_rec;
+        simulate_cascade(i, primary, local_depths, local_ss, grid, gridless_subcascades, &single_surf_rec);
         
         double mu = target_props.mu_keV * 1000.0;
         std::vector<Subcascade> subdomains = grid.analyze_subdomains(1.0 * mu);
@@ -457,6 +464,7 @@ std::vector<double> CascadeEngine::run() {
         
         std::map<int, std::pair<double, double>> local_defects;
         double Ed = target_props.Ed_avg;
+        int rem_ballistic_disp_single = single_surf_rec.num_ballistic_displacements;
         
         std::unordered_map<GridIndex, int> ion_vac_grid;
         std::unordered_map<GridIndex, int> ion_int_grid;
@@ -468,7 +476,7 @@ std::vector<double> CascadeEngine::run() {
             double Td = sub.energy;
             double Nd_raw = 0;
             
-            if (Td < Ed) {
+            if (rem_ballistic_disp_single <= 0 || Td < Ed) {
                 Nd_raw = 0;
             } else if (Td < 2.5 * Ed) {
                 Nd_raw = 1;
@@ -482,6 +490,8 @@ std::vector<double> CascadeEngine::run() {
             int Nd = static_cast<int>(std::floor(Nd_raw));
             double rem = Nd_raw - Nd;
             if (get_rand() < rem) Nd++;
+            Nd = std::min(Nd, rem_ballistic_disp_single);
+            rem_ballistic_disp_single -= Nd;
             
             sub_vacancies[&sub] = Nd;
             sub_interstitials[&sub] = Nd;
@@ -1438,6 +1448,8 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
     registry.set_lattice_type(target_props.type);
     registry.set_c0(target_props.c0);
     registry.set_stacking_fault_energy(config.get_effective_sfe_mJ_m2(target_props.Z));
+    registry.set_pbc_frame(boundary.is_pbc_active(), boundary.get_Lx(), boundary.get_Ly(),
+                           boundary.get_u_axis(), boundary.get_v_axis(), boundary.get_w_axis());
     if (config.custom_ed_min > 0.0) {
         target_props.Ed_min = config.custom_ed_min;
     }
@@ -1506,6 +1518,20 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
     std::ofstream dose_log("cumulative_dose_evolution.txt");
     dose_log << "ion dpa_nom vacancies interstitials clusters max_cluster_size delta_rho_uohm_cm fluence_ions_cm2 gb_absorbed_V gb_absorbed_I n_sputtered n_i_surf n_v_surf n_implanted n_backscattered active_depth_A surf_mean_u_A surf_Rq_A surf_Rz_A\n";
 
+    const bool use_viscoelastic_surface =
+        (surface_field != nullptr) &&
+        (config.surface_rheology != SurfaceRheologyModel::NEWTONIAN_ORCHARD) &&
+        (!config.visc_amorph_only || amorph_field != nullptr);
+    const bool log_surface_rheology =
+        (surface_field != nullptr) && (use_viscoelastic_surface || config.visc_de_target > 0.0 || config.visc_lambda1_s > 0.0);
+    std::ofstream rheology_log;
+    if (log_surface_rheology) {
+        rheology_log.open("cumulative_surface_rheology.txt");
+        rheology_log << "ion time_s t_ballistic_s t_spike_s dt_flux_s De_spike De_flux h_eff_A eta0_Pa_s eta_eff_mean_Pa_s Rq_A max_slope tau_rms_GPa N1_rms_GPa N2_rms_GPa elastic_rebound_A max_wi stress_diverged Rp_mean_A R_N sputter_yield gas_retention_frac\n";
+    }
+    double implanted_depth_sum_A = 0.0;
+    int64_t implanted_depth_count = 0;
+
     double Ed = target_props.Ed_avg;
     double mu = target_props.mu_keV * 1000.0;
     double rho = target->atomic_density_A3;
@@ -1548,7 +1574,7 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             return surface_field->get_depth_below_surface_A(pos);
         };
         for (int pass = 0; pass < 2; ++pass) {
-            SurfaceSweepResult sw = registry.sweep_defects_above_surface(depth_fn);
+            SurfaceSweepResult sw = registry.sweep_defects_above_surface(depth_fn, &u_axis, surface_field->get_max_height_A());
             for (const auto& vp : sw.swept_vac_positions) {
                 surface_field->deposit_atom_flux(vp, +1.0, omega_host, config.surface_splat_sigma_A);
             }
@@ -1752,6 +1778,17 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
         cumul_sub_file << "ion_index sub_id depth_x_A r_perp_rel_A cx_A cy_A cz_A energy_eV volume_A3 R_eff_A num_centers Rs_A d_intra_nn_mean_A Nd_base Nd_eff\n";
     }
 
+    const int effective_log_interval = (config.log_interval == 0)
+        ? ((config.num_ions > 10000) ? std::max(1, config.num_ions / 2000) : 1)
+        : std::max(1, config.log_interval);
+    int interval_div_count = 0;
+    double interval_tau_peak_GPa = 0.0;
+    double interval_max_wi = 0.0;
+    double interval_min_ratio = 1.0e30;
+    double interval_min_ratio_n1 = 0.0;
+    double interval_min_ratio_n2 = 0.0;
+    bool interval_has_ratio = false;
+
     for (int i = 0; i < config.num_ions; ++i) {
         Vector3D start_pos;
         if (boundary.is_pbc_active()) {
@@ -1844,6 +1881,8 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             } else {
                 Vector3D stop_pos = boundary.apply_boundary(surf_rec.primary_stop_pos);
                 double stop_depth = std::max(0.0, boundary.get_depth_below_surface_A(stop_pos));
+                implanted_depth_sum_A += stop_depth;
+                implanted_depth_count += 1;
                 registry.record_implanted_ion(ImplantedIonRecord{
                     i, primary.Z, primary.M, stop_pos, stop_depth, surf_rec.primary_final_E
                 });
@@ -1859,8 +1898,8 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
         }
 
         if (config.enable_sputter_vacancies && !surf_rec.sputter_vac_positions.empty()) {
+            double monolayer_A = config.get_effective_sputter_monolayer_A(target_props);
             if (surface_field) {
-                double monolayer_A = config.get_effective_sputter_monolayer_A(target_props);
                 double omega_host = registry.get_atomic_volume_A3();
                 for (size_t k = 0; k < surf_rec.sputter_vac_positions.size(); ++k) {
                     Vector3D sp_pos = boundary.apply_boundary(surf_rec.sputter_vac_positions[k]);
@@ -1882,15 +1921,21 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
                 for (const auto& sp_raw : surf_rec.sputter_vac_positions) {
                     Vector3D sp_pos = boundary.apply_boundary(sp_raw);
                     double sp_depth = sp_pos.dot(u_axis);
-                    if (sp_depth < 0.25 * config.target_a0) {
-                        sp_pos = sp_pos + u_axis * (0.25 * config.target_a0 - sp_depth);
+                    registry.add_sputtered_atoms(1);
+                    if (sp_depth <= monolayer_A) {
+                        // Match dynamic-surface monolayer sputter vacancy absorption (exact host mass balance)
+                        registry.add_surface_absorbed_vacancies(1);
+                    } else {
+                        if (sp_depth < 0.25 * config.target_a0) {
+                            sp_pos = sp_pos + u_axis * (0.25 * config.target_a0 - sp_depth);
+                        }
+                        new_defects.push_back(PersistentDefect{-1, DefectType::VACANCY, sp_pos, -1, cumulative_nominal_dpa, true});
                     }
-                    new_defects.push_back(PersistentDefect{-1, DefectType::VACANCY, sp_pos, -1, cumulative_nominal_dpa, true});
                 }
-                registry.add_sputtered_atoms(static_cast<int64_t>(surf_rec.sputter_vac_positions.size()));
             }
         }
 
+        int rem_ballistic_disp = surf_rec.num_ballistic_displacements;
         for (auto& sub : subdomains) {
             if (sub.cells.empty()) continue;
 
@@ -1909,18 +1954,22 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             // 2. Cross-event overlap scan: Byggmastar suppression & molten core cluster dissolution
             double eta = overlap_engine.process_subcascade_overlap(centroid, sub.energy, rc, registry);
 
-            // 3. Baseline defect generation (Arc-dpa modulated by Byggmastar efficiency eta)
+            // 3. Baseline defect generation (Arc-dpa modulated by Byggmastar efficiency eta,
+            //    strictly gated by actual super-threshold ballistic displacements T_k > E_d)
             double Td = sub.energy;
             double Nd_raw = 0.0;
-            if (Td >= Ed && Td < 2.5 * Ed) {
+            if (rem_ballistic_disp <= 0 || Td < Ed) {
+                Nd_raw = 0.0;
+            } else if (Td < 2.5 * Ed) {
                 Nd_raw = 1.0;
-            } else if (Td >= 2.5 * Ed) {
+            } else {
                 double term1 = std::pow(2.5 * Ed, config.b_arcdpa);
                 double term2 = std::pow(Td, config.b_arcdpa);
                 double xi = (1.0 - config.c_arcdpa) / term1 * term2 + config.c_arcdpa;
                 Nd_raw = (0.8 * Td / (2.0 * Ed)) * xi;
             }
-            int N_bulk_base = static_cast<int>(std::floor(eta * Nd_raw + 0.5));
+            int N_bulk_base = std::min(static_cast<int>(std::floor(eta * Nd_raw + 0.5)), rem_ballistic_disp);
+            rem_ballistic_disp -= N_bulk_base;
             double em_1d = (target_props.E_m_1D > 1e-6) ? target_props.E_m_1D : target_props.E_m;
             double delta_R_glide = config.delta_R_glide_set
                 ? config.delta_R_glide
@@ -2423,17 +2472,127 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             amorph_field->ingest_defects_in_amorphous_voxels(registry, config.am_ingest_thresh);
         }
 
-        // Per-cascade energy-coupled Carter-Vishnyakov + oblique Bradley-Harper relaxation & receding-surface defect sweep
+        // Per-cascade energy-coupled Carter-Vishnyakov + oblique Bradley-Harper OR Dual-Window Viscoelastic Spike Envelope
+        CascadeTemporalEnvelope spike_env;
+        ViscoelasticParams ve_win1_params;
+        ViscoelasticParams ve_win2_params;
+        ViscoelasticTelemetry ve_win1_tel;
+        double dt_load_win1 = 0.0;
+        double dt_relax_win2 = dt_event;
+
         if (surface_field) {
-            surface_field->apply_ballistic_relaxation(
-                config.surface_ballistic_smooth_A2,
-                surf_nuc_energy_eV,
-                target_props.E_coh,
-                beam_dir,
-                config.surface_bh_amp,
-                static_cast<double>(surf_rec.num_sputtered),
-                registry.get_atomic_volume_A3()
-            );
+            if (use_viscoelastic_surface || log_surface_rheology) {
+                // 1. Estimate ballistic traversal time t_ballistic ~ Rp_eff / v_bar [s]
+                //    sqrt(2 eV / amu) = 1.3891388e14 A/s; v_bar ~ 0.5 * v0
+                double v0_A_s = 1.3891388e14 * std::sqrt(std::max(1.0, config.incident_energy) / std::max(1.0, proj_M));
+                double a_eff_surf = MaterialDatabase::get_effective_length_scale_A(target_props);
+                double rp_eff_A = (!surf_rec.primary_backscattered && surf_rec.primary_depth_A > 0.0)
+                                ? std::max(a_eff_surf, surf_rec.primary_depth_A)
+                                : ((implanted_depth_count > 0)
+                                      ? std::max(a_eff_surf, implanted_depth_sum_A / static_cast<double>(implanted_depth_count))
+                                      : std::max(a_eff_surf, 2.0 * config.target_a0));
+                spike_env.t_ballistic_s = rp_eff_A / std::max(1.0, 0.5 * v0_A_s);
+
+                // 2. Estimate near-surface thermal-spike radius Rs_surf [A] and cooling lifetime t_spike = Rs^2 / (4 D_th)
+                double active_spike_depth_A = std::max(15.0, 5.0 * config.target_a0);
+                double rs_surf_A = grid.compute_surface_spike_radius_A(
+                    active_spike_depth_A,
+                    std::max(1.5 * a_eff_surf, 3.0),
+                    [&](const Vector3D& p_cell) {
+                        return surface_field->get_depth_below_surface_A(boundary.apply_boundary(p_cell));
+                    }
+                );
+                // If molten subdomains near surface are larger, incorporate energy-weighted subdomain radius
+                double sub_e_sum = 0.0;
+                double sub_r_sum = 0.0;
+                for (const auto& sd : subdomains) {
+                    if (sd.volume > 0.0 && sd.energy > 0.0) {
+                        double r_sd = std::cbrt((3.0 * sd.volume) / (4.0 * M_PI));
+                        sub_r_sum += r_sd * sd.energy;
+                        sub_e_sum += sd.energy;
+                    }
+                }
+                if (sub_e_sum > 0.0) {
+                    rs_surf_A = std::max(rs_surf_A, sub_r_sum / sub_e_sum);
+                }
+
+                double am_thick_now = amorph_field ? amorph_field->compute_mean_amorphous_thickness_A(config.am_ingest_thresh) : 0.0;
+                bool is_amorph_surf = (amorph_field != nullptr && (am_thick_now > 1.0 || target_props.bonding == BondingType::COVALENT_SEMICONDUCTOR));
+                double dth_cm2_s = (config.spike_dth_cm2_s > 0.0)
+                                 ? config.spike_dth_cm2_s
+                                 : MaterialDatabase::get_thermal_diffusivity_cm2_s(target_props, is_amorph_surf);
+                double dth_A2_s = std::max(1.0e10, dth_cm2_s * 1.0e16);
+                spike_env.Rs_surf_A = rs_surf_A;
+                spike_env.D_th_A2_s = dth_A2_s;
+                spike_env.t_spike_s = std::clamp((rs_surf_A * rs_surf_A) / (4.0 * dth_A2_s), 1.0e-14, 1.0e-9);
+                spike_env.surf_nuc_energy_eV = surf_nuc_energy_eV;
+                spike_env.E_coh_eV = target_props.E_coh;
+                spike_env.nu_bal_A2 = config.surface_ballistic_smooth_A2;
+                spike_env.bh_amp = config.surface_bh_amp;
+                spike_env.sputter_atoms = static_cast<double>(surf_rec.num_sputtered);
+                spike_env.atomic_vol_A3 = registry.get_atomic_volume_A3();
+                spike_env.beam_dir = beam_dir;
+
+                // 3. Resolve viscoelastic constitutive parameters for Window I (spike) & Window II (inter-cascade)
+                double lam1_s = (config.visc_de_target > 0.0)
+                              ? (config.visc_de_target * spike_env.t_spike_s)
+                              : config.visc_lambda1_s;
+                double gamma_s = (target_props.bonding == BondingType::COVALENT_SEMICONDUCTOR)
+                               ? MaterialDatabase::get_surface_energy_eV_A2(target_props)
+                               : (0.25 * std::max(0.5, target_props.E_coh) / std::pow(std::cbrt(registry.get_atomic_volume_A3()), 2.0));
+
+                double h_win1 = (config.visc_film_thickness_A > 0.0)
+                              ? config.visc_film_thickness_A
+                              : (amorph_field ? std::max(am_thick_now, rs_surf_A) : (config.visc_amorph_only ? 0.0 : rs_surf_A));
+                double h_win2 = (config.visc_film_thickness_A > 0.0)
+                              ? config.visc_film_thickness_A
+                              : (amorph_field ? am_thick_now : 0.0);
+
+                double eta_win1 = (config.visc_eta0_Pa_s > 0.0)
+                                ? config.visc_eta0_Pa_s
+                                : MaterialDatabase::get_default_spike_viscosity_Pa_s(target_props);
+                double eta_win2 = -1.0;
+                if (config.visc_eta0_Pa_s > 0.0) {
+                    eta_win2 = config.visc_eta0_Pa_s;
+                } else if (amorph_field && config.am_rad_visc_eta_flux > 0.0 && h_win2 > 1.0e-6) {
+                    double eff_flux = (config.flux_defined && config.flux_ions_cm2_s > 0.0)
+                                    ? config.flux_ions_cm2_s
+                                    : (1.0 / std::max(1.0e-30, dt_event * boundary.get_control_area_A2() * 1.0e-16));
+                    if (eff_flux > 0.0) {
+                        eta_win2 = config.am_rad_visc_eta_flux / eff_flux;
+                    }
+                }
+
+                ve_win1_params.model = config.surface_rheology;
+                ve_win1_params.lambda1_s = lam1_s;
+                ve_win1_params.beta = config.visc_beta;
+                ve_win1_params.eta0_Pa_s = eta_win1;
+                ve_win1_params.h_eff_A = h_win1;
+                ve_win1_params.gamma_s_eV_A2 = gamma_s;
+                ve_win1_params.envelope = config.spike_envelope;
+                ve_win1_params.substeps = config.spike_substeps;
+
+                ve_win2_params = ve_win1_params;
+                ve_win2_params.eta0_Pa_s = eta_win2;
+                ve_win2_params.eta_rebound_Pa_s = eta_win1;
+                ve_win2_params.h_eff_A = h_win2;
+            }
+
+            if (use_viscoelastic_surface) {
+                dt_load_win1 = (dt_event > 0.0) ? std::min(spike_env.t_spike_s, dt_event) : spike_env.t_spike_s;
+                dt_relax_win2 = (dt_event > 0.0) ? std::max(0.0, dt_event - dt_load_win1) : 0.0;
+                ve_win1_tel = surface_field->apply_viscoelastic_spike_envelope(spike_env, ve_win1_params, dt_load_win1);
+            } else {
+                surface_field->apply_ballistic_relaxation(
+                    config.surface_ballistic_smooth_A2,
+                    surf_nuc_energy_eV,
+                    target_props.E_coh,
+                    beam_dir,
+                    config.surface_bh_amp,
+                    static_cast<double>(surf_rec.num_sputtered),
+                    registry.get_atomic_volume_A3()
+                );
+            }
             run_surface_defect_sweep();
         }
 
@@ -2800,9 +2959,14 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             run_phase4b_step(false, std::min(config.gb_rebake_disp_a0, 0.05));
         }
 
-        // 9. Advance time: inter-cascade thermal evolution & sink sweeping
-        if (dt_event > 0.0) {
-            temporal_mgr.advance_time(registry, dt_event);
+        // 9. Advance time: inter-cascade thermal evolution & sink sweeping (Window II viscoelastic relaxation)
+        if (use_viscoelastic_surface) {
+            temporal_mgr.set_viscoelastic_window_params(ve_win2_params, true);
+        } else {
+            temporal_mgr.set_viscoelastic_window_params(ve_win2_params, false);
+        }
+        if (dt_relax_win2 > 0.0) {
+            temporal_mgr.advance_time(registry, dt_relax_win2);
         }
 
         // Sweep any bulk defects uncovered by dynamic surface recession during temporal evolution
@@ -2837,39 +3001,122 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
                                ? ((static_cast<double>(i + 1) * nrt_dpa) / atoms_in_control)
                                : 0.0;
 
-        SummaryMetrics m = tally_engine.compute_summary_metrics(registry, control_vol_A3);
-        double inst_fluence = (boundary.get_control_area_A2() > 0.0)
-                            ? (static_cast<double>(i + 1) / (boundary.get_control_area_A2() * 1.0e-16))
-                            : 0.0;
-        int gb_v_abs = poly_target ? poly_target->get_gb_registry().get_total_absorbed_vacancies() : 0;
-        int gb_i_abs = poly_target ? poly_target->get_gb_registry().get_total_absorbed_interstitials() : 0;
-        SurfaceStatistics surf_st = surface_field ? surface_field->compute_statistics() : SurfaceStatistics{};
-        dose_log << i + 1 << " " << cumulative_nominal_dpa << " " 
-                 << m.total_vacancies << " " << m.total_interstitials << " " 
-                 << (m.vac_clusters + m.int_clusters) << " "
-                 << std::max(m.max_vac_cluster, m.max_int_cluster) << " "
-                 << m.delta_rho_uohm_cm << " "
-                 << inst_fluence << " " << gb_v_abs << " " << gb_i_abs << " "
-                 << registry.get_sputtered_atoms() << " "
-                 << registry.get_surface_absorbed_interstitials() << " "
-                 << registry.get_surface_absorbed_vacancies() << " "
-                 << registry.get_implanted_ions() << " "
-                 << registry.get_backscattered_ions() << " "
-                 << active_depth_A << " "
-                 << surf_st.mean_height_A << " "
-                 << surf_st.rms_roughness_Rq_A << " "
-                 << surf_st.peak_valley_Rz_A << "\n";
+        if (log_surface_rheology && surface_field) {
+            const ViscoelasticTelemetry& win2_tel_acc = surface_field->get_last_viscoelastic_telemetry();
+            if (ve_win1_tel.stress_diverged || win2_tel_acc.stress_diverged) {
+                ++interval_div_count;
+            }
+            if (ve_win1_tel.tau_rms_GPa > interval_tau_peak_GPa) {
+                interval_tau_peak_GPa = ve_win1_tel.tau_rms_GPa;
+            }
+            if (ve_win1_tel.max_wi > interval_max_wi) {
+                interval_max_wi = ve_win1_tel.max_wi;
+            }
+            if (ve_win1_tel.N1_rms_GPa > 1.0e-12) {
+                const double r = std::abs(ve_win1_tel.N2_rms_GPa) / ve_win1_tel.N1_rms_GPa;
+                if (!interval_has_ratio || r < interval_min_ratio) {
+                    interval_min_ratio = r;
+                    interval_min_ratio_n1 = ve_win1_tel.N1_rms_GPa;
+                    interval_min_ratio_n2 = ve_win1_tel.N2_rms_GPa;
+                    interval_has_ratio = true;
+                }
+            }
+        }
 
-        int step = std::max(1, config.num_ions / 10);
-        if ((i + 1) % step == 0 || i + 1 == config.num_ions) {
-            std::cout << "CUMULATIVE PROGRESS: " << i + 1 << " / " << config.num_ions 
+        const int step = std::max(1, config.num_ions / 10);
+        const bool need_progress = ((i + 1) % step == 0 || i + 1 == config.num_ions);
+        const bool need_evo_dump = (config.dump_evo_interval > 0 && ((i + 1) % config.dump_evo_interval == 0));
+        const bool need_log = (effective_log_interval <= 1) || (i == 0) || ((i + 1) % effective_log_interval == 0) || (i + 1 == config.num_ions) || need_evo_dump;
+
+        SummaryMetrics m{};
+        if (need_log || need_progress) {
+            m = tally_engine.compute_summary_metrics(registry, control_vol_A3);
+        }
+
+        if (need_log) {
+            double inst_fluence = (boundary.get_control_area_A2() > 0.0)
+                                ? (static_cast<double>(i + 1) / (boundary.get_control_area_A2() * 1.0e-16))
+                                : 0.0;
+            int gb_v_abs = poly_target ? poly_target->get_gb_registry().get_total_absorbed_vacancies() : 0;
+            int gb_i_abs = poly_target ? poly_target->get_gb_registry().get_total_absorbed_interstitials() : 0;
+            SurfaceStatistics surf_st = surface_field ? surface_field->compute_statistics() : SurfaceStatistics{};
+            dose_log << i + 1 << " " << cumulative_nominal_dpa << " "
+                     << m.total_vacancies << " " << m.total_interstitials << " "
+                     << (m.vac_clusters + m.int_clusters) << " "
+                     << std::max(m.max_vac_cluster, m.max_int_cluster) << " "
+                     << m.delta_rho_uohm_cm << " "
+                     << inst_fluence << " " << gb_v_abs << " " << gb_i_abs << " "
+                     << registry.get_sputtered_atoms() << " "
+                     << registry.get_surface_absorbed_interstitials() << " "
+                     << registry.get_surface_absorbed_vacancies() << " "
+                     << registry.get_implanted_ions() << " "
+                     << registry.get_backscattered_ions() << " "
+                     << active_depth_A << " "
+                     << surf_st.mean_height_A << " "
+                     << surf_st.rms_roughness_Rq_A << " "
+                     << surf_st.peak_valley_Rz_A << "\n";
+
+            if (log_surface_rheology && rheology_log.is_open()) {
+                const ViscoelasticTelemetry& win2_tel = surface_field->get_last_viscoelastic_telemetry();
+                double sim_time_s = static_cast<double>(i + 1) * dt_event;
+                double de_spike = (spike_env.t_spike_s > 0.0) ? (ve_win1_params.lambda1_s / spike_env.t_spike_s) : 0.0;
+                double de_flux = (dt_event > 0.0) ? (ve_win1_params.lambda1_s / dt_event) : 0.0;
+                double rp_mean_now = (implanted_depth_count > 0)
+                                   ? (implanted_depth_sum_A / static_cast<double>(implanted_depth_count))
+                                   : 0.0;
+                double rn_now = static_cast<double>(registry.get_backscattered_ions()) / static_cast<double>(i + 1);
+                double sy_now = static_cast<double>(registry.get_sputtered_atoms()) / static_cast<double>(i + 1);
+                double gas_ret = 0.0;
+                if (helium_mgr) {
+                    int64_t he_imp = static_cast<int64_t>(i + 1) - helium_mgr->get_backscattered();
+                    if (he_imp > 0) {
+                        int64_t he_retained = he_imp - helium_mgr->get_outgassed_surface();
+                        gas_ret = std::clamp(static_cast<double>(he_retained) / static_cast<double>(he_imp), 0.0, 1.0);
+                    }
+                } else if (i + 1 > 0) {
+                    gas_ret = static_cast<double>(registry.get_implanted_ions()) / static_cast<double>(i + 1);
+                }
+                rheology_log << (i + 1) << " "
+                             << sim_time_s << " "
+                             << spike_env.t_ballistic_s << " "
+                             << spike_env.t_spike_s << " "
+                             << dt_event << " "
+                             << de_spike << " "
+                             << de_flux << " "
+                             << ve_win1_params.h_eff_A << " "
+                             << ve_win1_params.eta0_Pa_s << " "
+                             << ve_win1_tel.eta_eff_mean_Pa_s << " "
+                             << surf_st.rms_roughness_Rq_A << " "
+                             << surf_st.max_slope << " "
+                             << interval_tau_peak_GPa << " "
+                             << (interval_has_ratio ? interval_min_ratio_n1 : ve_win1_tel.N1_rms_GPa) << " "
+                             << (interval_has_ratio ? interval_min_ratio_n2 : ve_win1_tel.N2_rms_GPa) << " "
+                             << win2_tel.elastic_rebound_A << " "
+                             << interval_max_wi << " "
+                             << interval_div_count << " "
+                             << rp_mean_now << " "
+                             << rn_now << " "
+                             << sy_now << " "
+                             << gas_ret << "\n";
+                interval_div_count = 0;
+                interval_tau_peak_GPa = 0.0;
+                interval_max_wi = 0.0;
+                interval_min_ratio = 1.0e30;
+                interval_min_ratio_n1 = 0.0;
+                interval_min_ratio_n2 = 0.0;
+                interval_has_ratio = false;
+            }
+        }
+
+        if (need_progress) {
+            std::cout << "CUMULATIVE PROGRESS: " << i + 1 << " / " << config.num_ions
                       << " ions | Nom dpa: " << cumulative_nominal_dpa
                       << " | Vac: " << m.total_vacancies << " | Int: " << m.total_interstitials
                       << " | Max Cluster: " << std::max(m.max_vac_cluster, m.max_int_cluster)
                       << " | dRho: " << m.delta_rho_uohm_cm << " uOhm*cm" << std::endl;
         }
 
-        if (config.dump_evo_interval > 0 && ((i + 1) % config.dump_evo_interval == 0)) {
+        if (need_evo_dump) {
             dose_log.flush();
             std::string step_dir = "evo_frames/step_" + std::to_string(i + 1) + "/";
             std::error_code ec;
@@ -2879,6 +3126,9 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
     }
 
     dose_log.close();
+    if (rheology_log.is_open()) {
+        rheology_log.close();
+    }
     if (config.export_subdomains) {
         cumul_sub_file.close();
         double bin_A = (config.tally_bin_size > 0.0) ? config.tally_bin_size : 5.0;

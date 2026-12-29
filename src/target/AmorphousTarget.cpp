@@ -1,6 +1,24 @@
 #include "AmorphousTarget.hpp"
 #include <cmath>
-#include <atomic>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+namespace {
+    std::mt19937& amorph_tl_rng() {
+        unsigned int tid = 0u;
+#ifdef _OPENMP
+        tid = static_cast<unsigned int>(omp_get_thread_num());
+#endif
+        thread_local std::mt19937 tl_rng(42u + tid * 1337u);
+        return tl_rng;
+    }
+
+    uint64_t& amorph_tl_seed_epoch() {
+        thread_local uint64_t tl_seed_epoch = 0;
+        return tl_seed_epoch;
+    }
+}
 
 AmorphousTarget::AmorphousTarget(int z, double m, double rho) 
     : rng(42), uniform_dist(0.0, 1.0) {
@@ -11,9 +29,22 @@ AmorphousTarget::AmorphousTarget(int z, double m, double rho)
     p_max = std::sqrt( std::pow(this->atomic_density_A3, -2.0/3.0) / M_PI );
 }
 
+void AmorphousTarget::seed_thread_rng(uint32_t seed) {
+    amorph_tl_rng().seed(seed);
+    amorph_tl_seed_epoch() = seed_epoch;
+}
+
 std::tuple<double, double, double> AmorphousTarget::get_next_collision(const Particle& p, double mu, double hot_cross_section_factor) {
-    static std::atomic<unsigned int> thread_counter{0};
-    thread_local std::mt19937 tl_rng(42u + thread_counter.fetch_add(1) * 1337u);
+    auto& tl_rng = amorph_tl_rng();
+    auto& tl_seed_epoch = amorph_tl_seed_epoch();
+    if (has_custom_seed && tl_seed_epoch != seed_epoch) {
+        unsigned int tid = 0u;
+#ifdef _OPENMP
+        tid = static_cast<unsigned int>(omp_get_thread_num());
+#endif
+        tl_rng.seed(custom_seed * 2654435761u + tid * 1337u + 42u);
+        tl_seed_epoch = seed_epoch;
+    }
     std::uniform_real_distribution<double> dist(0.0, 1.0);
 
     double R1 = dist(tl_rng);

@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software in your research, please cite both the software release and the accompanying methodological tutorial review."
 type: software
 title: "MultiscaleBCA: Multiscale Binary Collision Approximation Simulator for Radiation Damage and Surface Evolution"
-version: 1.0.0
-date-released: 2026-12-16
+version: 1.1.0
+date-released: 2026-12-29
 doi: 10.5281/zenodo.25303712
 url: "https://github.com/Babooninboots/MultiscaleBCA"
 repository-code: "https://github.com/Babooninboots/MultiscaleBCA"

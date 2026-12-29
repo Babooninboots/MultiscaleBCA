@@ -76,6 +76,12 @@ void PolycrystallineTarget::set_amorphization_field(const AmorphizationField* af
     active_amorph_field = af;
 }
 
+void PolycrystallineTarget::seed_thread_rng(uint32_t seed) {
+    if (base_target) {
+        base_target->seed_thread_rng(seed);
+    }
+}
+
 std::tuple<double, double, double> PolycrystallineTarget::get_next_collision(
     const Particle& p, 
     double mu, 

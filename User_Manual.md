@@ -1,29 +1,36 @@
-# MultiscaleBCA (BCA Simulator v1.0) — Complete CLI User Manual
+# BCA Simulator - Complete User Manual
 
-**MultiscaleBCA** is the open-source (Apache-2.0) **C++20 / OpenMP** command-line core of the BCA Simulator: a multithreaded **Binary Collision Approximation (BCA)** and continuous **pseudo-MD** radiation damage engine spanning five coupled multiscale layers from ballistic scattering ($10^{-15}\text{ s}$) to high-dose microstructural, surface, and thermal annealing evolution ($10^2\text{ s}$) across $0.1\text{ keV}$–$1\text{ MeV}$.
-
-It supports **amorphous media**, **crystalline BCC/FCC/HCP metals**, **voxel-free Laguerre-Voronoi polycrystals** with dynamic grain boundary co-evolution, and **covalent diamond-cubic Silicon ($Z=14$)**—coupling 32-pt MAGIC ZBL scattering, dual-channel electronic stopping, 3D Gaussian thermal spikes, $O(N)$ EDT subcascade fragmentation, crystal-dispatched loop collapse and dislocation reaction networks, 2D spectral surface morphology (`h(v,w,t)`), 3D amorphization/SPER/`{311}` EOR kinetics, and Carnahan–Starling helium nanobubble/TDS & isochronal resistivity recovery under strict runtime conservation audits.
-
-> For a 5-minute quickstart and the `8/8 PASS` gate suite command, see [README.md](README.md). For code module details and governing equations, see [architecture_map.md](architecture_map.md) and [detailed_physics_models.md](detailed_physics_models.md).
+The **BCA Simulator** is an advanced, multithreaded Binary Collision Approximation (BCA) and continuous pseudo-MD radiation damage engine. It models ion-matter interactions, crystallographic channeling, thermal spike melting, subcascade fragmentation, non-linear shockwave interference, and high-dose cumulative microstructural evolution from 1 keV to 1000 keV.
 
 ---
 
 ## Table of Contents
 1. [Key Features & Capabilities](#1-key-features--capabilities)
 2. [Prerequisites & Build Instructions](#2-prerequisites--build-instructions)
-3. [Command-Line Interface (CLI)](#3-command-line-interface-cli)
-4. [Morphology & Overlap Physics Controls](#4-morphology--overlap-physics-controls)
-   - 4.1 [Replacement Collision Sequence Splitting Threshold (Blast Wave mu)](#41-replacement-collision-sequence-splitting-threshold-mu--n_textblast-e_davg)
-   - 4.2 [Universal Morphology Scaling & Anisotropic Shell Equation](#42-universal-morphology-scaling--anisotropic-shell-equation)
-   - 4.3 [BCC Two-Stage Vacancy Loop Collapse & Dislocation Reactions](#43-bcc-two-stage-vacancy-loop-collapse--dislocation-reactions)
-   - 4.4 [FCC Four-State Collapse, SFT Energetics & Dislocation Reaction Network](#44-fcc-four-state-collapse-sft-energetics--dislocation-reaction-network)
-   - 4.5 [Overlap Modes & Intra-Subdomain Trapping](#45-overlap-modes--decoupled-bisecting-plane-loop-nucleation)
-   - 4.6 [Polycrystalline Targets & Grain Boundary Co-evolution (Phases 0 – 4B)](#46-polycrystalline-targets--grain-boundary-co-evolution-phases-0--4b)
-   - 4.7 [Dynamic 2D Surface Height Field & Thermal-Equilibrium High-T Kinetics](#47-dynamic-2d-surface-height-field--thermal-equilibrium-high-t-kinetics)
-   - 4.8 [Covalent Semiconductor (Diamond Cubic Silicon) & 3D Amorphization Kinetics](#48-covalent-semiconductor-diamond-cubic-silicon--3d-amorphization-kinetics)
-5. [Output Files Reference](#5-output-files-reference)
-6. [Verification Suite](#6-verification-suite)
-7. [Built-in Element Properties Library](#7-built-in-element-properties-library)
+3. [Graphical User Interface (GUI)](#3-graphical-user-interface-gui)
+4. [Command-Line Interface (CLI)](#4-command-line-interface-cli)
+5. [Morphology & Overlap Physics Controls](#5-morphology--overlap-physics-controls)
+   - 5.1 [Replacement Collision Sequence Splitting Threshold (Blast Wave mu)](#51-replacement-collision-sequence-splitting-threshold-mu--n_textblast-e_davg)
+   - 5.2 [Universal Morphology Scaling & Anisotropic Shell Equation](#52-universal-morphology-scaling--anisotropic-shell-equation)
+   - 5.3 [BCC Two-Stage Vacancy Loop Collapse & Dislocation Reactions](#53-bcc-two-stage-vacancy-loop-collapse--dislocation-reactions)
+   - 5.4 [FCC Four-State Collapse, SFT Energetics & Dislocation Reaction Network](#54-fcc-four-state-collapse-sft-energetics--dislocation-reaction-network)
+   - 5.5 [Overlap Modes & Intra-Subdomain Trapping](#55-overlap-modes)
+   - 5.6 [Polycrystalline Targets & Grain Boundary Co-evolution (Phases 0 – 4B)](#56-polycrystalline-targets--grain-boundary-co-evolution-phases-0--4b)
+   - 5.7 [Dynamic 2D Surface Height Field & Thermal-Equilibrium High-T Kinetics](#57-dynamic-2d-surface-height-field--thermal-equilibrium-high-t-kinetics)
+   - 5.8 [Covalent Semiconductor (Diamond Cubic Silicon) & 3D Amorphization Kinetics](#58-covalent-semiconductor-diamond-cubic-silicon--3d-amorphization-kinetics)
+   - 5.9 [Decoupled 3D Visualization Pipeline (OVITO 3.0.0dev & PyVista)](#59-decoupled-3d-visualization-pipeline-ovito-300dev--pyvista)
+6. [Output Files Reference](#6-output-files-reference)
+7. [Automated Benchmarking, MD Calibration & Optimization Suite](#7-automated-benchmarking-md-calibration--optimization-suite)
+   - 7.1 [Primary Frenkel Pair Benchmark across BCC & FCC Metals (10–500 keV)](#71-primary-frenkel-pair-benchmark-across-bcc--fcc-metals-10500-kev)
+   - 7.2 [FCC Defect Morphology & Dislocation Reaction Verification Suite](#72-fcc-defect-morphology--dislocation-reaction-verification-suite)
+   - 7.3 [Accelerated Morphology Optimizer](#73-accelerated-morphology-optimizer)
+   - 7.4 [High-Energy Polycrystal Fluence Suite & Native C++ Milestone Verification](#74-high-energy-polycrystal-fluence-suite--native-c-milestone-verification)
+   - 7.5 [Automated MD RCS Calibration Suite](#75-automated-md-rcs-calibration-suite)
+   - 7.6 [Automated Primary Frenkel Pair Matrix Benchmark (NRT & MD up to 1 MeV)](#76-automated-primary-frenkel-pair-matrix-benchmark-nrt--md-up-to-1-mev)
+   - 7.7 [Automated Depth-Resolved Spatial Benchmark](#77-automated-depth-resolved-spatial-benchmark)
+   - 7.8 [Automated Damage Accumulation Benchmark](#78-automated-damage-accumulation-benchmark)
+   - 7.9 [Automated Silicon (Diamond Cubic) Comprehensive Benchmark (Phase 4)](#79-automated-silicon-diamond-cubic-comprehensive-benchmark-phase-4)
+8. [Built-in Element Properties Library](#8-built-in-element-properties-library)
 
 ---
 
@@ -45,14 +52,14 @@ It supports **amorphous media**, **crystalline BCC/FCC/HCP metals**, **voxel-fre
   - *Stage 2:* Thermally activated shear collapse of 3D voids into loops ($E_{\text{shear}} S_V^{2/3}$ facet barrier).
   - *Stage 3:* Full dislocation reaction network: collinear merge, exothermic $\frac{1}{2}\langle 111 \rangle + \frac{1}{2}\langle 1\bar{1}\bar{1} \rangle \to a_0\langle 100 \rangle$ junction formation, asymmetric loop absorption, orthogonal dipole pinning, and opposite-type prismatic dipole annihilation.
 - **FCC Four-State Collapse, SFT Energetics & Reaction Network:**
-  - *Material Database:* Intrinsic $\{111\}$ stacking fault energy ($\gamma_{\text{SFE}}$) library across FCC metals (Ag, Au, Pb, Cu, Ni, Al, Pd, Pt, Rh, Ir), with CLI (`--sfe`) customization for engineering alloys (e.g. 316L steel).
+  - *Material Database:* Intrinsic $\{111\}$ stacking fault energy ($\gamma_{\text{SFE}}$) library across FCC metals (Ag, Au, Pb, Cu, Ni, Al, Pd, Pt, Rh, Ir), with CLI (`--sfe`) and GUI customization for engineering alloys (e.g. 316L steel).
   - *Stage 1:* Direct in-cascade vacancy core collapse into 3D Stacking Fault Tetrahedra (SFTs via the Silcox-Hirsch mechanism), 2D sessile faulted $\frac{1}{3}\langle 111 \rangle$ Frank loops, or 2D glissile $\frac{1}{2}\langle 110 \rangle$ perfect prismatic loops. Non-degenerate per-defect excess energy Boltzmann weighting ($T_{\text{eff}} = 2500\text{ K}$) avoids artificial single-state step functions.
   - *Dynamic SIA Partitioning:* Initial interstitial cluster branching ratio coupled to $\gamma_{\text{SFE}}$ ($P_{\text{glissile}} = \text{clamp}((\gamma_{\text{SFE}} - 20)/150, 0.10, 0.85)$), reproducing predominantly sessile Frank loops in low-$\gamma_{\text{SFE}}$ Cu/316L and predominantly glissile perfect loops in high-$\gamma_{\text{SFE}}$ Al.
   - *Stage 2 & 3 Kinetics:* 3D voids remain stable against thermal shear collapse (ZSW 1987); thermodynamic Frank loop unfaulting beyond $S_{\text{unfault}}$; crystallographic reactions including sessile Lomer-Cottrell locks, sessile Hirth locks, exothermic vector subtraction zipping ($\vec{b}_1 - \vec{b}_2$), Shockley sweeping unfaulting, and glissile SIA loop + vacancy SFT dislocation channel clearing with strict mass conservation ($N_V \equiv N_I$).
 - **HCP `<a>` / `<c>` Loop Morphology, Collapse & Reactions ($\alpha$-Ti, $\alpha$-Zr):** Exact HCP atomic volume $\Omega_{\text{HCP}} = \frac{\sqrt{3}}{4} a_0^2 c_0$, built-in basal $I_1$ stacking fault energies (Ti: $150\text{ mJ/m}^2$, Zr: $135\text{ mJ/m}^2$), glissile `<a>`-type $\frac{1}{3}\langle 11\bar{2}0 \rangle$ prismatic loops for SIAs and vacancies, sessile faulted `<c>`-component $\frac{1}{6}\langle 20\bar{2}3 \rangle$ basal vacancy loops via Stage 1/2 collapse, and dedicated HCP dislocation reactions (including $60^\circ$ `<a> + <a>` exothermic zipping).
 - **High-Dose Cumulative Damage & Ungated Arrhenius Reaction-Diffusion Kinetics:** Multi-cascade sequential overlap with Damage-Aware Ballistic Dechanneling, planar/curved surface binding barrier refraction ($U_s = E_{\text{coh}}$) with sputtering vacancy injection and backscattering accounting, free-surface ($u = h(v,w)$) 1D loop elastic image-force capture and 3D reaction-diffusion sink absorption, isolated `implanted` ion range tracking, Byggmästar defect suppression, molten core cluster dissolution, crowdion trapping, mass- and stiffness-dependent Debye attempt frequency ($\nu_0 = k_B \Theta_D / h$, zero hardcoded temperature gates), dynamic $D_{98,V}$ kinetic control volume ($V_{\text{kin}} = A_{\text{control}} \cdot D_{98,V}$), element-specific Frenkel pair resistivity $\rho_F(Z)$, dislocation bias ($Z_I = 1.20 > Z_V = 1.00$) with unlocked vacancy absorption on **all** SIA loops (glissile and sessile) using iterative Water-Filling reallocation, coupled quasi-steady Stage V Gibbs–Thomson/Silcox–Whelan/ZSW net thermal dissolution ($K_{\text{net}} = \max(0, K_{\text{emit}} - K_{\text{abs}}(\bar{C}_V))$), Stage 3D thermal-equilibrium SIA climb ($C_V^{\text{eq}}(T)$ with competing-sink screening $\lambda_{\text{scr}, j}$ and post-Step-3C supersaturation gating), $R_j$-weighted void Ostwald ripening, 1D glissile loop glide ($D_{\text{loop}} \propto S^{-0.65}$), homologous dislocation reaction gating ($0.25\,T_m$ BCC / $0.28\,T_m$ FCC & HCP), and decoupled post-tally dpa profiling.
-- **2D Dynamic Surface Height Field $h(v, w, t)$ & Mullins Thermal Smoothing (`--dynamic-surface`):** Opt-in periodic 2D surface morphology evolution coupling oblique ray topographic shadowing, local inward normal $\hat{\mathbf{n}}_{\text{in}}(v,w)$ sputtering/reflection, volume-conserving Gaussian surface flux deposition (sputter craters, ballistic breakout, loop escape, Stage 3D climb), receding-surface bulk defect sweeping (`sweep_defects_above_surface()`), Carter–Vishnyakov ballistic relaxation, unconditionally stable 2D FFT spectral Mullins surface self-diffusion smoothing ($\partial h/\partial t = -B_s(T)\nabla_\perp^4 h$), and OVITO-ready `cumulative_surface_heightfield.{txt,vtk}` export with simultaneous host crystal and surface volume conservation.
-- **Covalent Silicon ($Z=14$) Amorphization & EOR `{311}` Kinetics:** 121-point $T_d$ anisotropic $E_d(\hat{\mathbf{u}})$, 3D $1\,a_0$ `AmorphizationField` with flux-shifted $T_c(\dot{\Phi})$, SPER EOR `"+1"` release, Takeda `{311}` 1D rod defects, Orchard arbitrary-thickness viscous flow, and native VTK/defect-table exports (`cumulative_amorphous_field.vtk`, `cumulative_ovito_defects.txt`).
+- **2D Dynamic Surface Height Field $h(v, w, t)$, Mullins Smoothing & Viscoelastic Surface Rheology (`--dynamic-surface`, `--surface-rheology`):** Opt-in periodic 2D surface morphology evolution coupling oblique ray topographic shadowing, local inward normal $\hat{\mathbf{n}}_{\text{in}}(v,w)$ sputtering/reflection, volume-conserving Gaussian surface flux deposition (sputter craters, ballistic breakout, loop escape, Stage 3D climb), receding-surface bulk defect sweeping (`sweep_defects_above_surface()`), Carter–Vishnyakov ballistic relaxation, unconditionally stable 2D FFT spectral Mullins surface self-diffusion smoothing ($\partial h/\partial t = -B_s(T)\nabla_\perp^4 h$), optional **Dual-Window Temporal Envelope** ($t_{\text{bal}}, t_{\text{spike}}$) coupled to **Corotational Jeffreys (Jaumann)** or **Convected Jeffreys (Oldroyd-B)** viscoelastic film rheology (degenerating to Orchard 1962 in the Newtonian $De \to 0$ limit), and OVITO-ready `cumulative_surface_heightfield.{txt,vtk}` + `cumulative_surface_rheology.txt` export with simultaneous host crystal and surface volume conservation.
+- **Covalent Silicon ($Z=14$) Amorphization & Decoupled 3D Visualization:** 121-point $T_d$ anisotropic $E_d(\hat{\mathbf{u}})$, 3D $1\,a_0$ `AmorphizationField` with flux-shifted $T_c(\dot{\Phi})$, SPER EOR `"+1"` release, Takeda `{311}` 1D rod defects, Orchard arbitrary-thickness viscous flow, and dual **OVITO `3.0.0dev` + PyVista** matrix-free 3D visualization rendering translucent $f_a = 0.5$ a-Si isosurfaces beneath the 2D free-surface mesh alongside sparse $f_a < 0.5$ c-Si defects and emerald-cyan `{311}` EOR bands.
 - **Polycrystalline Targets & Grain Boundary Multiscale Co-evolution (Phases 0 – 4B):**
   - *Phase 0 (Voxel-Free Analytical Laguerre-Voronoi & Energy-Capped Box Alignment):* Ingests dual-stream `.seed` and `.euler` files. Precomputes Bunge $Z_1\text{-}X\text{-}Z_2$ frame rotations against 24 cubic symmetry operators $\mathcal{O}_h$ and supports arbitrary homothetic grain-size rescaling (`--grain-size`, `--poly-scale`). Eliminates dense 3D `PolyVoxel` RAM entirely (`0 MB` voxel array), storing sorted analytical Laguerre half-space planes (`LaguerreNeighborPlane`), a fixed $64^3$ triangle-inequality acceleration grid (`1 MB` `SeedHintCell`), and hint-pruned Sparse Active Patches (`uint32_t patch_id`, up to `MAX_ACTIVE_PATCHES = 0x7FFFFFFEu` for $\ge 90\text{ nm}$ / high-grain domains). Automatically couples `.seed` box dimensions, energy-dependent lateral capping ($L_{\text{cap}}(E) = 200\,(E/50\,\text{keV})^{0.40}\text{ \AA}$) with the $\pm 10\%$ snap rule, and `--fluence` / `--flux` scheduling.
   - *Phase 1B (Ballistics, 3D PBC Depth Tiling & Double Exclusion Gate):* Local frame coordinate/velocity transformation ($\mathbf{x}_{\text{loc}} = \mathbf{R}_g^T(\mathbf{x} - \mathbf{s}_g)$) with periodic unit-cell depth tiling (`kx`) for high-energy cascades, coupled with the Double Boundary Exclusion Gate (analytical Domain Ownership Gate via `get_voxel_at()` + $0.65 d_{\text{NN}}$ hard-core cutoff) to eliminate unrelaxed lattice overlap singularities ($b \to 0$ artificial multi-hundred-keV backscattering).
@@ -68,23 +75,23 @@ It supports **amorphous media**, **crystalline BCC/FCC/HCP metals**, **voxel-fre
 ### Prerequisites
 - **C++ Compiler:** MSVC (Visual Studio 2022/2026), GCC 11+, or Clang 13+ with C++20 and OpenMP support.
 - **CMake:** Version 3.15 or newer.
-- **Python Environment (Optional, for CLI Python tests):** Python 3.9+ with `numpy`:
+- **Python Environment:** Python 3.9+ with:
   ```bash
-  pip install numpy
+  pip install PyQt6 matplotlib numpy pandas scipy
   ```
 
 ### Building the C++ Binary
 
 #### On Windows (Visual Studio Native Tools):
 ```powershell
-# From the project root
+# From the project root (g:\Files\Projects\BCA_Simulator)
 mkdir build
 cd build
 cmake ..
 cmake --build . --config Release
 ```
 This builds the optimized standalone executable at:
-`build\Release\bca_simulator.exe`
+`build\Release\bca_simulator.exe` (with `/arch:AVX2` enabled automatically for Release MSVC builds in `CMakeLists.txt` to accelerate SIMD viscoelastic surface kernels).
 
 #### On Linux / macOS:
 ```bash
@@ -95,7 +102,113 @@ cmake --build . -j$(nproc)
 
 ---
 
-## 3. Command-Line Interface (CLI)
+## 3. Graphical User Interface (GUI)
+
+Launch the unified 3-mode interactive dashboard with:
+```bash
+python BCA_GUI.py
+```
+
+```
+┌───────────────────────────────────────────────────────────────────────────────────────────────┐
+│ TOP MODE SWITCHER: [ 1. Single Ion ] | [ 2. Cumulative — Heavy Metal ] | [ 3. Semiconductor ] │
+├──────────────────────────────────────────┬────────────────────────────────────────────────────┤
+│ LEFT PANEL: 5 TABS (129 CLI) & RUN DOCK  │ RIGHT PANEL: WORKSPACE BAR & MODE-AWARE TABS (7)   │
+│ Quick Scenario: [Mode-Scoped Presets]    │ Source: [dir] [Load] [Compare+] [View] [Slice][Exp]│
+│ ──────────────────────────────────────── │ ── Single Ion ── │ ── Heavy Metal ── │ ── Si ──── │
+│ [1. Beam & Target]  Cards 1A–1D (+Ion/OR)│ Trajectories     │ Overview (+S-N)   │ Overview   │
+│ [2. Irrad & Surf]   Cards 2A–2E (+Surf/Am│ Implantation+PRAL│ Depth (+20-Slab)  │ Depth      │
+│ [3. Morph & Clust]  Cards 3A–3E (+HCP)   │ Defect (+NRT/MD) │ Clusters (HCP/FCC)│ Amorph/311 │
+│ [4. Poly & GB]      Cards 4A–4C          │ Cluster Dist     │ GB & Microstruct  │ Surf 2D/FFT│
+│ [5. Out & Bench]    Cards 5A–5D (Matrix) │ Subdomain Vol/3D │ Surface (2D/FFT)  │ 3D Si/XTEM │
+│ ──────────────────────────────────────── │ Benchmark Report │ Slice Ledger      │ Slice Ledg.│
+│ Tier: [Single Run] | [Benchmark Matrix]  │  & Gallery (5x)  │ Benchmark Report  │ Bench. Rep.│
+│ CLI Preview: ...             [Copy CLI]  │ ┌────────────────────────────────────────────────┐ │
+│ Working Dir: [path] [Select Dir*][New]   │ │ Interactive Plots, AFM/FFT, 3D Silicon Preview,│ │
+│ [Check Readiness / ▶ Run]     [■ Stop]   │ │ Markdown Reports, 4×5 Montages & CSV Explorer  │ │
+│ Progress & Telemetry / Console Stream    │ └────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────┴────────────────────────────────────────────────────┘
+* Select Dir color: Green = empty/new folder, Amber = non-empty (item count), Red = invalid path.
+```
+
+### Four-Mode Architecture & Execution Tiers
+
+The top **Mode Switcher Bar** (backed by the extensible `gui/mode_profiles.py` registry) isolates workflows across four physical domains while preserving independent parameter snapshots per mode and **completely hiding** inapplicable cards:
+
+1. **`Single Ion`:** OpenMP single-cascade physics, channeling, range/straggling, and primary FP/cluster/subdomain morphology. Automatically hides cumulative kinetics, dynamic surface, and amorphization cards; unlocks the `Si Channeling & SRIM (figSi1)` benchmark checkbox when target $Z \in \{14, 6\}$.
+2. **`Cumulative — Heavy Metal`:** Sequential high-dose overlap for BCC/FCC/HCP metals (`Fe`, `W`, `Cu`, `Ni`, `Ti`, `Zr`, ...), grain boundary co-evolution, and 2D dynamic surface morphology (`Card 2D`). Automatically hides semiconductor amorphization cards and reveals `Card 3D (HCP <a>/<c> Collapse)` for HCP targets.
+3. **`Cumulative — Semiconductor`:** Covalent diamond-cubic Silicon ($Z=14$) workflows featuring foreign-ion implantation (`B`/`P`/`As`/`Ar` $\to$ `Si`), precision Oen–Robinson/$Z_1$ stopping (`Card 1C`), 3D amorphization & Orchard viscoelastic flow (`Card 2E`), dynamic surface swelling/erosion (`Card 2D`), and Takeda `{311}` EOR kinetics while hiding metallic BCC/FCC/HCP collapse cards.
+4. **`Cumulative - Anneal (TDS / Resistivity)`:** Unified post-implantation annealing mode integrating **Isochronal Annealing Resistivity Recovery** ($\Delta\rho(T)/\Delta\rho_0$ and differential $-\mathrm{d}(\Delta\rho/\Delta\rho_0)/\mathrm{d}T$ Stage I–V curves across metals and Si, written to `cumulative_anneal_recovery.txt`) and coupled $\text{He} \to \text{Si}$ nanobubble/nanocavity evolution, shallow blistering (`0.1–5 keV`), overpressure loop punching, and Thermal Desorption Spectroscopy (`Card 2F`), featuring 5 one-click TDS/Isochronal presets, the interactive **`Anneal (TDS & Resistivity)`** tab (`gui/viz_tabs_tds.py`), pressure-colored 3D bubble rendering, and the `Suite 4: He -> Si (figSi4)` benchmark bridge.
+
+The pinned **Execution Dock** provides:
+- **Execution Tier (`Single Run` vs. `Benchmark Matrix`):** Switches between executing a single `bca_simulator.exe` run (two-layer `Check Readiness` $\to$ `▶ Run Simulation` gate) and running any combination of the **5 automated benchmark suites** in the background via `BenchmarkSuiteWorker` with live cell progress (`已完成 X / N 单元`) and safe `■ Stop` cancellation.
+- **Quick Working Directory Row (directly below `CLI Preview`):** Displays and edits the active working directory (bidirectionally synced with Card 5C) with a color-coded **`Select Dir`** button (**green** = empty or new folder ready to create, **amber** = non-empty folder showing item count, **red** = invalid file path) and a 1-click **`New Empty`** button.
+
+### Partitioned Control Card Tabs (160/160 CLI Flags)
+
+All **160 functional CLI flags** in `src/main.cpp` are bidirectionally serialized (CLI generation + `run_config.json` reverse-sync) across five scrollable tabs:
+
+1. **`1. Beam & Target` (Cards 1A – 1D):**
+   - *Card 1A (Incident Beam & Projectile):* Energy (`--energy-kev`), polar/azimuth angles (`--angle`, `--azimuth`), temperature (`--temp`), electronic stopping (`--elec-stop`), foreign-ion projectile selector (`Self-Ion` or presets `B/P/As/Ar/He` / custom `--ion-z`, `--ion-m`), and deterministic RNG `--seed`.
+   - *Card 1B (Material & Lattice):* 92-element preset library + `Custom...`, lattice mode (`--mode 0/1`), atomic $Z/M/\rho/a_0$ (`--target-*`), optional `--ed-min`, and read-only DB summary.
+   - *Card 1C (Precision Stopping & Kinetics Overrides):* `--or-alpha`, `--elec-local-weight`, `--elec-z1-scale`, `--srv-radius`, `--surface-binding-ev`, `--em-i`, `--em-v`, `--thermal-spike-eta-eph`, `--ed-grid-file`, and `--rho-fp`.
+   - *Card 1D (Source Emission & Surface Frame):* Planar vs. point emission (`--planar-emission` / `--point-emission`), `--planar-length`, `--point-origin`, `--hkl`, and trajectory recording (`--record-traj` / `--max-traj`).
+2. **`2. Irradiation & Surface` (Cards 2A – 2F):**
+   - *Card 2A–2B (Dose Schedule, Time Step & PBC):* `--cumulative`, mutually exclusive Dose Schedule (`--ions` / `--fluence` / implied box), Boundary-Time Mode (`Δt=0` / `--flux` / `--dose-rate` / `--delta-t`), `--control-box`, and `--evol-mode`.
+   - *Card 2C (Open-Surface Sink & Implanted Ledger):* `--no-sputter-vacancies`, `--no-surface-sink`, `--no-ballistic-surface-escape`, `--no-implanted-tracking`, and `--surface-image-a0`.
+   - *Card 2D (Dynamic Surface Heightfield & Viscoelastic Rheology — Cumulative modes):* `--dynamic-surface` / `--no-dynamic-surface`, `--surface-grid`, `--surface-sigma`, `--surface-qs-ratio`, `--surface-qs-ev`, `--surface-ballistic-smooth`, `--surface-funnel-radius`, `--surface-funnel-strength`, `--surface-bh-amp`, `--surface-es-barrier`, `--surface-es-strength`, `--surface-es-slope-sat`, `--surface-gb-groove`, `--surface-diff-sputter`, plus all 9 viscoelastic rheology & temporal-envelope controls (`--surface-rheology`, `--visc-lambda1`, `--visc-beta`, `--visc-de-target`, `--visc-eta0`, `--visc-film-thickness`, `--spike-dth`, `--spike-envelope`, `--spike-substeps`).
+   - *Card 2E (3D Amorphization & Orchard Flow — Semiconductor / TDS modes):* `--enable-amorphization` / `--no-amorphization`, `--am-voxel-a0`, `--am-crit-ev-a3`, `--am-het-gain`, `--am-rec-emin`, `--am-rec-epocket`, `--am-swelling-strain`, and `--am-rad-visc-eta-flux`.
+   - *Card 2F (Thermal Anneal — Cumulative - Anneal (TDS / Resistivity) mode):* `--enable-he-bubbles` / `--no-he-bubbles`, `--he-em-ev`, `--he-esol-ev`, `--he-d0-a2-s`, `--he-cap-fracture-gpa`, `--he-elastic-swelling` / `--no-he-elastic-swelling`, post-anneal schedule (`Disabled` / `Isothermal` / `Linear TDS Ramp` / `Isochronal Step Anneal`), `--post-anneal-{isochronal,no-isochronal}`, and `--post-anneal-{temp,end-temp,time,ramp,steps}` with live ramp/isochronal step readout.
+3. **`3. Morphology & Clusters` (Cards 3A – 3E):**
+   - *Card 3A (Arc-dpa & Thermal Spike):* `--b-arc`, `--c-arc`, `--overlap-scalar`, `--intra-scalar`, `--intra-loop-eta`, `--intra-gate-power`, `--kv`, `--b-scaler`, `--r-glide` / `--ki` / `--auto-r-glide`, and `--inter-overlap` / `--intra-overlap`.
+   - *Card 3B (BCC V-Loop Collapse):* `--vloop-111-ratio`, `--vloop-beta0`, `--vloop-min-size`.
+   - *Card 3C (FCC Collapse & SFE):* `--sfe`, `--fcc-vloop-beta0`, `--fcc-vloop-min-size`.
+   - *Card 3D (HCP `<a>`/`<c>` Collapse):* Auto-Boltzmann or explicit `--hcp-vloop-c-ratio`, `--hcp-vloop-beta0`, `--hcp-vloop-min-size`.
+   - *Card 3E (Semiconductor EOR `{311}` Summary):* Contextual readout for Diamond Cubic Takeda `{311}` / `{111}` Frank / `1/2<110>` EOR kinetics.
+4. **`4. Polycrystal & GB` (Cards 4A – 4C):**
+   - Full Phase 0–4B controls (`--poly-seed`, `--poly-euler`, `--poly-scale`, `--grain-size`, `--poly-tile-x`, `--poly-tile-shuffle`, `--auto-box-cap`, `--box-cap-tol`, `--gb-thickness`, `--gb-voxel`, `--gb-sat`, `--gb-rebake`, `--gb-rebake-disp`, and all 7 $S_{\text{GB}}$ thermodynamic scaling flags).
+5. **`5. Output, Runner & Benchmark Matrix` (Cards 5A – 5D):**
+   - *Card 5A–5C:* `--tally-mode`, `--tally-bin`, `--export-ovito`/`--no-export-ovito`, `--export-subdomains`/`--no-export-subdomains`, `--evo-interval` (+ `Align Rebake`), structured slice archival, working directory selector, executable path, and pre-run cleanup toggle.
+   - *Card 5D (Benchmark Matrix Config — visible in `Benchmark Matrix` tier):* Mode-filtered benchmark suite checkboxes, preset JSON loader, structured fields (`Elements`, `Energies`, `Temperatures`, `Fluences`, `Fluxes`, `Workers`, `--keep-raw`), and **`Advanced JSON Editor...`** modal dialog for full custom matrix editing.
+
+### Right-Side Results Workspace & Visualization Tabs
+
+The top **Results Workspace Bar** provides **`Load Results...`** (auto-detecting single-event folders, cumulative archives, multi-run parent directories, and all **5 Benchmark report directories**, automatically switching to the matching mode and reverse-syncing `run_config.json`), **`Compare (+)` / `Clear`**, **`View`**, global **`Slice`** scrubbing, and 1-click **`Export Analysis Pack`**.
+
+- **Single Ion Mode Tabs (7):**
+  1. **Trajectories:** Interactive 2D/3D HKL-frame scatter views (`trajectories.txt`).
+  2. **Implantation Profile:** Stopped ion histogram (`depths.txt`) with live **Biersack PRAL** ($R_p \pm \Delta R_p$) and **Si SRIM-2013** reference overlays + deviation readout.
+  3. **Defect Depth Profile:** Depth profile (`defect_profile.txt`) paired with **NRT-1975 / arc-dpa / Literature MD** yield comparison bars and PRAL damage peak $x_{E_d}$ marker.
+  4. **Cluster Distribution**, **5. Subdomain Volume**, **6. Subdomains (First 10)**.
+  7. **Benchmark Report & Gallery:** Unified viewer for `FP`, `Depth`, and `Si Channeling` benchmark outputs.
+- **Cumulative — Heavy Metal Mode Tabs (7):**
+  1. **Overview & Conservation:** Dual `PASS/FAIL` conservation badges, 7 KPIs, and 2×2 evolution canvas with overlaid **Schilling–Nakagawa** $\Delta\rho(\text{dpa})$ saturation fit and $R^2$ badge.
+  2. **Depth & Implantation:** Multi-slice `planar`/`hemisphere`/`cylindrical` views, `IMPLANTED` range histogram, and switchable **20-Slab End-State Densities** (volumetric/areal/dislocation line density).
+  3. **Clusters & Loops:** Crystal-dispatched `BCC` ($\frac{1}{2}\langle 111\rangle$/$\langle 100\rangle$), `FCC` (SFT/Frank/Perfect), and `HCP` (`<a>`/`<c>` with $f_{\langle c\rangle}$) population and radius evolution.
+  4. **GB & Microstructure:** 3-stratum depth-layer GB absorption and Phase 4B migration diagnostics.
+  5. **Surface Morphology (2D/FFT):** Slice-synced 2D `h(v,w)` AFM heightfield map, $R_q(\Phi)/\langle h\rangle(\Phi)/R_z(\Phi)$ curves with roughening exponent $\beta$ fit, 2D FFT PSD with $k_\parallel/k_\perp$ anisotropy, and real-time surface volume balance badge.
+  6. **Slice Ledger & Archive:** Master slice table, JSON metadata inspector, and async OVITO VTK/preview triggers.
+  7. **Benchmark Report & Gallery:** Loads `Accumulation` (`figA1–A6`) and `Surface Evolution` (`figS1/S3` + **4×5 20-Snapshot Montage** browser) reports, figures, and CSV matrices.
+- **Cumulative — Semiconductor Mode Tabs (7):**
+  1. **Overview & Conservation:** Dual **extended** conservation badges (host mass including `V_am/I_am` + surface volume including `V_am,swell`).
+  2. **Depth & Implantation:** Dopant $R_p$, bulk V/I depth profiles, and amorphous interface markers.
+  3. **Amorphization & EOR `{311}`:** $\langle f_a(x)\rangle$ & area-amorphous fraction profiles, multi-slice $d_{0.5}/d_{0.85}(\Phi)$ thickness growth, `"+1"` net excess interstitial depth profile, and Takeda `{311}` rod length/count + `{111}` Frank / `1/2<110>` EOR loop evolution.
+  4. **Surface Morphology (2D/FFT):** Reused heightfield/FFT workspace highlighting negative-depth amorphous swelling uplift vs. sputter craters and Orchard viscous smoothing.
+  5. **3D Silicon & XTEM:** Inline viewer switching between `silicon_3d_panel.png`, `ovito_preview.png`, and `ovito_preview_xtem.png`, with on-demand headless re-render controls (`f_a` threshold, `amber/magenta`, `--dual-isosurface`, `--show-implanted`) plus 1-click **PyVista 3D Viewer** and **`visualization.ovito`** launchers.
+  6. **Slice Ledger & Archive:** Extended with `d_aSi (Å)`, `V_am,swell (Å³)`, and `{311} Rods` columns.
+  7. **Benchmark Report & Gallery:** Loads `Silicon_Benchmark_Report.md`, `figSi1–Si3`, and all 3 Silicon benchmark CSV tables.
+- **Cumulative - Anneal (TDS / Resistivity) Mode Tabs (8):**
+  1. **Anneal (TDS & Resistivity):** Dedicated multi-view interactive workspace (`Combined`, `Isochronal Resistivity Focus`, `He Bubbles & TDS Focus`) displaying Isochronal Annealing Resistivity Recovery ($\Delta\rho/\Delta\rho_0$ and differential Stage I–V spectrum $-\mathrm{d}(\Delta\rho/\Delta\rho_0)/\mathrm{d}T$ on fixed pre-anneal reference volume), TDS outgassing rate $dN_{\text{out}}/dt$ + retained He %, 1D He depth profile, and Carnahan–Starling bubble radius–pressure phase map, paired with `Δρ₀ -> Δρ_end` & `He Cons` badges and a switchable `Recovery Steps / CS He Bubbles` table.
+  2–8. Shares `Overview & Conservation`, `Depth & Implantation`, `Amorphization & EOR {311}`, `Surface Morphology (2D/FFT)` (with $-V_{\text{bub,el}}$ surface volume audit), `3D Silicon & XTEM` (with pressure-colored 3D He bubbles), `Slice Ledger & Archive`, and `Benchmark Report & Gallery` (`Suite 4: He -> Si` / `figSi4`).
+
+- **Unified `Benchmark Report & Gallery` Capabilities (All 5 Suites):**
+  - Renders full Markdown reports (`FP`, `Depth`, `Accumulation`, `Surface`, `Silicon`) in-app;
+  - Browses all 300-DPI summary figures and 4×5 surface montages with category filters, search box, Fit/100%/+/- zoom, and `Save Copy...`;
+  - Explores every generated CSV matrix with live substring filtering and numerical column sorting.
+
+---
+
+## 4. Command-Line Interface (CLI)
 
 The simulator can be run in batch mode or integrated into automated Python scripts via `bca_simulator.exe`.
 
@@ -118,7 +231,7 @@ Pure keyword flags provide complete, self-documenting control over beam geometry
 | `--energy-kev` | `<double>` | Incident ion kinetic energy strictly in keV (no eV auto-switching above `1000`). | `10.0` |
 | `--mode` | `<0\|1\|amorph\|cryst>` | Target structure mode (`0`/`amorphous` or `1`/`crystalline`). | `1` |
 | `--angle` / `--azimuth` | `<double>` | Incident polar angle $\theta$ and azimuthal angle $\phi$ (deg). | `0.0` / `0.0` |
-| `--record-traj` / `--no-record-traj` | *(none)* | Enable or disable 3D particle path output to `trajectories.txt`. | `false` |
+| `--record-traj` / `--no-record-traj` | *(none)* | Enable or disable 3D particle path output to `trajectories.txt`. | `false` (`true` in GUI single-event) |
 | `--max-traj` | `<int>` | Maximum cascades written to `trajectories.txt` (`0` = follow final `num_ions`). | `num_ions` when enabled |
 | `--target-z` | `<int>` | Target atomic number $Z$; auto-populates omitted $M, \rho, a_0$ from `MaterialDatabase`. | `26` (Fe) |
 | `--target-m` / `--target-rho` / `--target-a0` | `<double>` | Target atomic mass (amu), mass density ($\text{g/cm}^3$), and lattice parameter ($\text{\AA}$). | Fe DB |
@@ -170,10 +283,19 @@ Pure keyword flags provide complete, self-documenting control over beam geometry
 | `--surface-es-barrier` | `<double>` | Ehrlich–Schwoebel step-edge barrier $E_{\text{ES}}$ in eV (`<0` uses $0.04\,E_{\text{coh}}$; `0.0` disables). | `-1.0` |
 | `--surface-es-strength` | `<double>` | Dimensionless Ehrlich–Schwoebel mound coarsening strength relative to $D_s(T)$, thermally quenched above $0.45\,T_m$ via $\exp(-(T/0.45\,T_m)^4)$ (`0.0` disables). | `0.06` |
 | `--surface-es-slope-sat` | `<double>` | Conserved Villain/Siegert–Plischke ES saturation slope $s_0$ capping mound steepness. | `0.65` |
+| `--surface-rheology` | `<string>` | Surface viscoelastic constitutive model: `newtonian` (exact Orchard 1962 baseline), `corotational_jeffreys` (Jaumann corotational derivative, bounded shear thinning & $N_2 = -N_1/2$), or `convected_jeffreys` (Oldroyd-B upper-convected comparison). | `newtonian` |
+| `--visc-lambda1` | `<double>` | Viscoelastic relaxation time $\lambda_1$ in seconds (`<=0` disabled unless `--visc-de-target > 0`). | `0.0` |
+| `--visc-beta` | `<double>` | Jeffreys retardation-to-relaxation ratio $\beta = \lambda_2 / \lambda_1 = \eta_s / \eta_0 \in [10^{-3}, 0.999]$. | `0.10` |
+| `--visc-de-target` | `<double>` | Direct cascade Deborah number $De_{\text{spike}} = \lambda_1 / t_{\text{spike}}$ override for phase-diagram sweeps (`<0` uses explicit `--visc-lambda1`). | `-1.0` |
+| `--visc-eta0` | `<double>` | Explicit zero-shear viscoelastic film viscosity $\eta_0$ override in $\text{Pa}\cdot\text{s}$ (`<0` auto-selects spike viscosity in Window I and radiation-enhanced $\eta_{\text{rad}}$ in Window II). | `-1.0` |
+| `--visc-film-thickness` | `<double>` | Explicit viscoelastic film thickness $h_{\text{eff}}$ override in $\text{\AA}$ (`<0` auto-uses live `AmorphizationField` $h_a$ or near-surface spike radius $R_{s,\text{surf}}$). | `-1.0` |
+| `--spike-dth` | `<double>` | Thermal-spike surface thermal diffusivity $D_{\text{th}}$ override in $\text{cm}^2/\text{s}$ (`<0` auto-loads from `MaterialDatabase::get_thermal_diffusivity_cm2_s`). | `-1.0` |
+| `--spike-envelope` | `<string>` | Normalized temporal loading envelope $w(t)$ across Window I $[0, t_{\text{spike}}]$: `exp`, `gauss`, or `step`. | `exp` |
+| `--spike-substeps` | `<int>` | Number of temporal substeps across Window I ($[0, t_{\text{spike}}]$) and Window II elastic-rebound stage (`[1, 128]`). | `16` |
 
 > [!NOTE]
 > **Coordinate Frame & Lateral Periodic Boundary Conditions:**
-> In MultiscaleBCA, coordinates are strictly defined as follows:
+> In BCA Simulator, coordinates are strictly defined as follows:
 > - **Penetration Depth ($+X$ / $\hat{\mathbf{u}}$)**: The target occupies the positive half-space $x \ge 0$. Ion cascades and atomic displacements propagate freely into the target along depth $+X$. Depth boundaries remain open (unbounded semi-infinite medium; sputtered atoms exit across $x = 0$). In polycrystalline targets, depth $+X$ unit-cell indexing wraps collision-partner lookups periodically across repeated microstructure blocks.
 > - **Lateral Surface Plane ($Y, Z$ / $\hat{\mathbf{v}}, \hat{\mathbf{w}}$)**: Orthogonal to the depth penetration vector. When flux-driven periodic boundary conditions are active (`--flux`), Periodic Boundary Conditions (PBC) wrap defects across the lateral cross-sectional footprint $A = L_y \times L_z$ over $y \in [-L_y/2, L_y/2)$ and $z \in [-L_z/2, L_z/2)$.
 > - **CLI Alignment**: To eliminate cognitive conflict with depth $X$, `--box-ly` ($Y$-length) and `--box-lz` ($Z$-length) are the primary flags. Legacy syntax `--box-lx` and `--box-ly` remains fully supported for backward compatibility.
@@ -249,6 +371,7 @@ Pure keyword flags provide complete, self-documenting control over beam geometry
 | `--gb-rebake-disp` | `<double>` | Primary Phase 4B event-driven displacement threshold $\Delta r_{\max} / a_0$ triggering an immediate rebake when any active grain shifts by $\ge \text{val} \cdot a_0$ (`<= 0.0` disables displacement trigger). | `0.25` |
 | `--export-ovito` / `--no-export-ovito` | *(none)* | Enables/disables automatic export of evolved `.seed`/`.euler`, plane-projected GB patch table, and OVITO defect/cluster tables at simulation end. | Enabled (`true`) |
 | `--evo-interval` / `--dump-evo-interval` | `<int>` | Snapshot interval (in cascade events) for writing intermediate evolution frames to `evo_frames/step_<ion>/` (`0` = final state only). | `0` |
+| `--log-interval` | `<K\|auto>` | Row logging stride for `cumulative_dose_evolution.txt` and `cumulative_surface_rheology.txt` (`1` = every ion; `0`/`auto` selects `max(1, num_ions/2000)` when `num_ions > 10,000` for high-fluence $10^5\text{–}10^6$-ion runs with bit-identical physics and final summaries). | `1` |
 | `--gb-s-hagb` | `<double>` | Random high-angle grain boundary plateau thermodynamic scaling parameter $S_{\text{HAGB}} = (\gamma / E_{\text{FP}}^{\text{gb}})_{\text{plateau}}$ in $\text{nm}^{-2}$. | `6.50` |
 | `--gb-s-sigma3`| `<double>` | Thermodynamic scaling parameter $S_{\Sigma 3}$ for $\Sigma 3$ CSL boundaries in $\text{nm}^{-2}$. | `0.15` |
 | `--gb-s-sigma11`| `<double>`| Thermodynamic scaling parameter $S_{\Sigma 11}$ for $\Sigma 11$ CSL boundaries in $\text{nm}^{-2}$. | `2.50` |
@@ -318,7 +441,7 @@ For single-cascade baseline runs, 28 positional arguments are supported (with op
   0.25 0.58 0.0050 0.11 1 1 \
   --r-glide 6.05
 ```
-*Note:* Even in single-cascade runs using the 28 positional arguments, passing `--r-glide 6.05` sets the primary parameter $\Delta R_{\text{glide}} = 6.05\text{ \AA}$ directly, while positional Arg #25 (`ki = 0.0050`) serves as the auxiliary fallback when `--r-glide` is omitted.
+*Note:* Even in single-cascade runs using the 28 positional arguments, passing `--r-glide 6.05` sets the primary parameter $\Delta R_{\text{glide}} = 6.05\text{ \AA}$ directly (matching the GUI launcher), while positional Arg #25 (`ki = 0.0050`) serves as the auxiliary fallback when `--r-glide` is omitted.
 
 #### Example 2: Cumulative High-Dose Damage in Tungsten (BCC V-Loop Collapse & Reaction Network)
 ```powershell
@@ -384,13 +507,26 @@ For single-cascade baseline runs, 28 positional arguments are supported (with op
   --temp 300 --cumulative --flux 1e14 --control-box 65.17,65.17 --evol-mode 2 \
   --dynamic-surface --surface-grid 4.0 --no-ovito --seed 42
 ```
-*Note:* `--target-z 14` automatically activates `LatticeType::DIAMOND`, `BondingType::COVALENT_SEMICONDUCTOR`, exact 121-point $T_d$ displacement anisotropy, $d_{\text{NN}}$-rescaled interaction radii, explicit Si melting latent heat ($0.520\text{ eV/atom}$), dynamic $D_V > D_I$ symmetric Strang splitting, and the $1\,a_0$ 3D `AmorphizationField`, exporting `cumulative_amorphous_depth.txt` while auditing both integer host conservation and extended surface volume balance $\iint h\,dA \equiv (N_{V,\text{surf}} - N_{I,\text{surf}})\Omega - V_{\text{am,swell}}$.
+*Note:* `--target-z 14` automatically activates `LatticeType::DIAMOND`, `BondingType::COVALENT_SEMICONDUCTOR`, exact 121-point $T_d$ displacement anisotropy, $d_{\text{NN}}$-rescaled interaction radii, explicit Si melting latent heat ($0.520\text{ eV/atom}$), dynamic $D_V > D_I$ symmetric Strang splitting, and the $1\,a_0$ 3D `AmorphizationField`, exporting `cumulative_amorphous_depth.txt` while auditing both integer host conservation and extended surface volume balance $\iint h\,dA \equiv (N_{V,\text{surf}} - N_{I,\text{surf}})\Omega - V_{\text{am,swell}}$. Passing `--seed` deterministically re-seeds per-ion RNG streams (`seed_thread_rng`) across OpenMP threads so repeated runs are bit-reproducible independent of thread scheduling.
+
+#### Example 9: Low-Energy Viscoelastic Surface Rheology & Temporal Envelope (`1 keV Ar -> Si`, Corotational Jeffreys)
+```powershell
+# Oblique 1 keV Ar -> Si at 300 K with Corotational Jeffreys (De = 5) and exponential thermal-spike envelope
+.\build\Release\bca_simulator.exe --energy-kev 1.0 --target-z 14 --ion-z 18 --mode 1 --angle 55 --azimuth 22.5 \
+  --ions 400 --temp 300 --cumulative --flux 1e15 --control-box 80,80 --evol-mode 2 \
+  --dynamic-surface --surface-grid 4.0 --surface-rheology corotational_jeffreys \
+  --visc-de-target 5.0 --visc-beta 0.10 --spike-envelope exp --spike-substeps 16 --seed 2026 --no-export-ovito
+```
+*Note:* Couples timeless BCA cascades to the two-window temporal envelope ($t_{\text{bal}} \sim 5\times 10^{-14}\text{ s}$, $t_{\text{spike}} \sim 4\times 10^{-13}\text{ s}$) and Corotational Jeffreys surface solver without modifying the 19-column `cumulative_dose_evolution.txt` schema, writing 22-column viscoelastic telemetry (`De_spike`, `tau_rms_GPa`, `N1_rms_GPa`, `N2_rms_GPa`, `elastic_rebound_A`, etc.) to `cumulative_surface_rheology.txt`. Switch `--surface-rheology` to `newtonian` or `convected_jeffreys` for direct constitutive comparisons. For large multi-seed $\Phi = 10^{17}\text{ cm}^{-2}$ ensembles (with automatic `--log-interval auto` streaming telemetry aggregation), use the standalone runner:
+```powershell
+python viscoelastic/run_high_fluence_configurable.py --box-a 400 --surface-grid 6.25 --fluence 1e17 --seeds 2026 --workers 8
+```
 
 ---
 
-## 4. Morphology & Overlap Physics Controls
+## 5. Morphology & Overlap Physics Controls
 
-### 4.1 Replacement Collision Sequence Splitting Threshold ($\mu = N_{\text{blast}} E_{d,avg}$)
+### 5.1 Replacement Collision Sequence Splitting Threshold ($\mu = N_{\text{blast}} E_{d,avg}$)
 Cascades split into independent subcascades once kinetic damage energy exceeds the material-specific blast wave threshold $\mu = N_{\text{blast}} \cdot E_{d,avg}$, derived from the reach of thermally defocused Replacement Collision Sequences ($L_{\text{RCS}} = 3.5 d_{\text{NN}}$):
 - **BCC Metals ($N_{\text{blast}} = 233$):**
   - **Iron ($\mu = 233 \times 40\text{ eV} = 9.32\text{ keV}$)**
@@ -406,7 +542,7 @@ Cascades split into independent subcascades once kinetic damage energy exceeds t
 
 ---
 
-### 4.2 Universal Morphology Scaling & Anisotropic Shell Equation
+### 5.2 Universal Morphology Scaling & Anisotropic Shell Equation
 - **Molten Core Radius:**
   $$ \sigma_v = k_v \left( \frac{E_{sub}}{\rho_{atomic} E_{coh}} \right)^{1/3} $$
 - **Directional Interstitial Shell Radius & Dual-Parameter Parameterization:**
@@ -419,7 +555,7 @@ Cascades split into independent subcascades once kinetic damage energy exceeds t
 
 ---
 
-### 4.3 BCC Two-Stage Vacancy Loop Collapse & Dislocation Reactions
+### 5.3 BCC Two-Stage Vacancy Loop Collapse & Dislocation Reactions
 
 In BCC metals (Fe, W, Ta, Mo, V, Cr), depleted core vacancy zones collapse into planar prismatic dislocation loops:
 
@@ -439,7 +575,7 @@ In BCC metals (Fe, W, Ta, Mo, V, Cr), depleted core vacancy zones collapse into 
 
 ---
 
-### 4.4 FCC Four-State Collapse, SFT Energetics & Dislocation Reaction Network
+### 5.4 FCC Four-State Collapse, SFT Energetics & Dislocation Reaction Network
 
 In FCC metals (Cu, Ni, Al, Au, Ag, Pt, Pd, and austenitic steels), defect morphology is governed by the **$\{111\}$ intrinsic stacking fault energy ($\gamma_{\text{SFE}}$)**:
 
@@ -492,7 +628,7 @@ flowchart TD
 
 ---
 
-### 4.5 Overlap Modes & Decoupled Bisecting-Plane Loop Nucleation
+### 5.5 Overlap Modes & Decoupled Bisecting-Plane Loop Nucleation
 - **`main` (`inter=0, intra=0`):** Isolated Arc-dpa subcascades with spherical spontaneous recombination.
 - **`main + inter` (`inter=1, intra=0`):** Dynamic acoustic shell overlap between subcascades with $E \ge \mu$. Extra interstitials deposited in cold matrix between subcascades escape recombination.
 - **`main + intra` (`inter=0, intra=1`):** Intra-subdomain multi-lobe shockwave collision ($2\sigma_v \le D_{AB} < 2(\sigma_v + \max(\Delta R_{\text{glide}}, a_0))$) with decoupled bisecting-plane giant SIA loop nucleation ($s_{\text{giant}} \ge 6$ governed by `--intra-loop-eta`) and partition-normalized supercritical defect generation ($\phi_{\text{intra}} \in [0, 1)$, soft-gated above $E_{\text{sub}} > \mu$ via `--intra-scalar` and `--intra-gate-power`).
@@ -500,7 +636,7 @@ flowchart TD
 
 ---
 
-### 4.6 Polycrystalline Targets & Grain Boundary Co-evolution (Phases 0 – 4B)
+### 5.6 Polycrystalline Targets & Grain Boundary Co-evolution (Phases 0 – 4B)
 
 The polycrystalline engine simulates radiation damage across complex 3D grain structures, tracking dynamic boundary migration, solute/defect segregation, and grain coarsening under cumulative irradiation.
 
@@ -559,7 +695,7 @@ Stopped primary projectiles ($N_{\text{implanted}}$) are maintained in an isolat
 
 ---
 
-### 4.7 Dynamic 2D Surface Height Field & Thermal-Equilibrium High-T Kinetics
+### 5.7 Dynamic 2D Surface Height Field & Thermal-Equilibrium High-T Kinetics
 
 1. **Coupled High-Temperature Vacancy/SIA Kinetics (`--evol-mode 2`):**
    - **Coupled Net Stage V Emission & Water-Filling Allocation:** Void/loop thermal emission evaluates $K_{\text{net}} = \max(0, K_{\text{emit}} - K_{\text{abs}}(\bar{C}_V))$ against quasi-steady matrix concentration $\bar{C}_V$ (protecting supercritical swelling-window voids around $0.45\text{–}0.55\,T_m$), while mobile vacancies absorbed onto SIA loops use iterative Water-Filling reallocation so saturated loops spill remaining vacancy quotas cleanly across surviving sinks without stranding monomers.
@@ -567,11 +703,14 @@ Stopped primary projectiles ($N_{\text{implanted}}$) are maintained in an isolat
 2. **2D Dynamic Surface Height Field $h(v, w, t)$ (`--dynamic-surface`, Opt-In):**
    - **Sign Convention & Local Physics:** Solid occupies $u \ge h(v, w)$ (`h > 0` = sputter crater recession; `h < 0` = adatom hillock / swelling advance). Both incident ray intersection (`trace_beam_entry_position()`) and recoil escape (`E * (d · n_in)^2 > U_s`) follow the local height $h(v, w)$ and inward normal $\hat{\mathbf{n}}_{\text{in}}$.
    - **Receding-Surface Sweep, Athermal Downhill Funneling & Dual Conservation:** Every atomic surface exchange (direct monolayer sputtering $\le 1.5\,a_0$, ballistic shell breakout, 1D/3D sink capture, Stage 3D climb, and uncovering of subsurface bulk defects/voids at $u < h(v, w)$) updates both `PersistentDefectRegistry` and the dynamic height field. For arriving adatoms/SIAs ($\Delta N < 0$), `--surface-funnel-radius` ($1.5\,a_0$) and `--surface-funnel-strength` (`1.25`) shift and weight deposition downhill along $+\nabla_\perp h$ toward step hollows even at cryogenic temperatures, strictly preserving integer host balance **and** integral volume balance $\iint h\,dv\,dw \equiv (N_{V,\text{surf}} - N_{I,\text{surf}})\,\Omega$.
-   - **Spectral Mullins Thermal Diffusion, Oblique Bradley–Harper, Thermally Quenched Ehrlich–Schwoebel & Polycrystal GB Thermal Grooving:** Integrates anisotropic ballistic/BH curvature dispersion ($\nu_{\text{eff}} k^2 - g_\parallel k_\parallel^2 - g_\perp k_\perp^2 + B_{\text{bal}} k^4$, reproducing mid-oblique parallel ripples and grazing $90^\circ$ rotation) plus coupled ETD1 Mullins $B_s(T) k^4$ smoothing ($Q_s = 0.38\,E_{\text{coh}}$), conserved slope-saturated Ehrlich–Schwoebel mound coarsening (`--surface-es-*`, thermally quenched above $0.45\,T_m$ via $\exp(-(T/0.45\,T_m)^4)$), and live Phase-4B-synced polycrystalline GB dihedral thermal grooving + differential grain-orientation sputtering (`--surface-gb-groove`, `--surface-diff-sputter`) via 2D periodic radix-2 FFT while conserving $\bar{h}$ identically.
+   - **Spectral Mullins Thermal Diffusion, Oblique Bradley–Harper, Thermally Quenched Ehrlich–Schwoebel & Polycrystal GB Thermal Grooving:** Integrates anisotropic ballistic/BH curvature dispersion ($\nu_{\text{eff}} k^2 - g_\parallel k_\parallel^2 - g_\perp k_\perp^2 + B_{\text{bal}} k^4$, reproducing mid-oblique parallel ripples and grazing $90^\circ$ rotation) plus coupled ETD1 Mullins $B_s(T) k^4$ smoothing ($Q_s = 0.38\,E_{\text{coh}}$), conserved slope-saturated Ehrlich–Schwoebel mound coarsening (`--surface-es-*`, thermally quenched above $0.45\,T_m$ via $\exp(-(T/0.45\,T_m)^4)$), and live Phase-4B-synced polycrystalline GB dihedral thermal grooving + differential grain-orientation sputtering (`--surface-gb-groove`, `--surface-diff-sputter`) via zero-dependency 2D periodic mixed-radix R2C/C2R FFT while conserving $\bar{h}$ identically.
+3. **Dual-Window Temporal Envelope & Viscoelastic Surface Rheology (`--surface-rheology`):**
+   - **Non-Intrusive Timescale Bridge:** When `--surface-rheology` is set to `corotational_jeffreys` or `convected_jeffreys`, each finished BCA cascade computes physical traversal time $t_{\text{bal}} = R_{p,\text{eff}}/\bar{v}$ and thermal-spike cooling time $t_{\text{spike}} = R_{s,\text{surf}}^2 / (4 D_{\text{th}})$ (`ThermalSpikeGrid::compute_surface_spike_radius_A()` + `MaterialDatabase::get_thermal_diffusivity_cm2_s()`), partitioning $\Delta t_{\text{flux}} = 1/(\dot{\Phi}A)$ into **Window I** (normalized `exp`/`gauss`/`step` ballistic/BH loading over $[0, \min(t_{\text{spike}}, \Delta t_{\text{flux}})]$) and **Window II** (post-spike elastic rebound over $\min(\Delta t_{\text{relax}}, 10\lambda_1)$ + unconditionally stable exact 2-eigenvalue Jeffreys/Mullins creep over the remaining inter-cascade interval).
+   - **Corotational Jeffreys vs. Convected Jeffreys (Oldroyd-B):** `corotational_jeffreys` evolves each grid cell's polymeric stress tensor via an exact norm-preserving Jaumann rotation-decay step, yielding bounded shear thinning $\eta_{\text{eff}} = \eta_s + \eta_p/(1 + Wi^2)$ and exact $N_2 = -N_1/2$ while degenerating to Orchard (1962) as $De \to 0$ and $|\nabla_\perp h| \ll 1$. `convected_jeffreys` provides the upper-convected Oldroyd-B comparison branch (with a `1e6 GPa` safety fuse setting `stress_diverged = 1` upon extensional blow-up). Both strictly preserve $\hat{h}_{0,0}$ volume invariance and emit 22-column telemetry to `cumulative_surface_rheology.txt`.
 
 ---
 
-### 4.8 Covalent Semiconductor (Diamond Cubic Silicon) & 3D Amorphization Kinetics
+### 5.8 Covalent Semiconductor (Diamond Cubic Silicon) & 3D Amorphization Kinetics
 
 Setting `--target-z 14` (Silicon) activates the `LatticeType::DIAMOND` + `BondingType::COVALENT_SEMICONDUCTOR` pathway while leaving all metallic (BCC/FCC/HCP) trajectories bit-identical:
 1. **$T_d$ Anisotropy & $d_{\text{NN}}$-Rescaled Radii:** Collision partners carry exact A/B sublattice parity ($\pm 1$) into the 121-point $T_d$ double-triangle `EdTensor` ($E_d^{\text{A}}(-[111]) < E_d^{\text{A}}(+[111])$, hot-swappable via `--ed-grid-file`). All spatial cutoffs (vacancy lookup $0.45\,d_{\text{NN}}$, SRV $0.80\,a_0$, cluster connectivity $2.0\,d_{\text{NN}}$, $r_{IV} = 2.2\,d_{\text{NN}}$, sputter monolayer $1.5\,d_{\text{NN}}$, and `max_i_per_cell = 8`) are scaled to the diamond bond length $d_{\text{NN}} = 2.352\text{ \AA}$.
@@ -582,7 +721,35 @@ Setting `--target-z 14` (Silicon) activates the `LatticeType::DIAMOND` + `Bondin
 
 ---
 
-## 5. Output Files Reference
+### 5.9 Decoupled 3D Visualization Pipeline (OVITO 3.0.0dev & PyVista)
+
+For irradiated semiconductors (and optional `--dynamic-surface` metallic targets), the visualization toolchain decouples the continuous matrix fields from sparse residual crystalline defects rather than outputting background lattice/amorphous atoms:
+
+1. **Four-Layer Decoupled Representation:**
+   - **Layer 1 (2D Top Free Surface):** Triangulated `cumulative_surface_heightfield.vtk` showing sputter craters ($h > 0$), amorphous swelling caps ($h < 0$), and viscous/BH ripples (`Opacity ~ 0.40`).
+   - **Layer 2 (3D $a\text{-Si}$ Envelope Isosurface at $f_a = 0.50$):** Extracted from `cumulative_amorphous_field.vtk` via periodic lateral ghost padding, Gaussian anti-aliasing (`--am-smooth-sigma 0.45`), Marching Cubes + Taubin non-shrinking smoothing, lateral control-box clipping, and a `0.6 Å` free-surface clamp (zero top-surface Z-fighting), rendered at `Opacity = 0.35` in high-contrast **amber** (`--am-color-preset amber`, default) or **magenta** (`--am-color-preset magenta`), with optional nested inner dense core shell at $f_a = 0.85$ (`--dual-isosurface`).
+   - **Layer 3 (Sparse $c\text{-Si}$ Defects & `{311}` EOR Band, $f_a < 0.50$):** Isolated vacancies (sky blue), isolated interstitials (coral red), 8-atom `DIAMOND` clusters, EOR `{111}` Frank / $\frac{1}{2}\langle 110\rangle$ loops, **Takeda `{311}` 1D $\langle 110\rangle$ dual-rail bonded ribbons** (complementary bright emerald-cyan, protected up to `--eor-fa-cutoff 0.65` near the a/c boundary), and optional implanted dopant ions (`Atom Type 12`).
+   - **Layer 4 (Pressure-Colored 3D He Bubbles & Empty Nanocavities, when present):** Exported as true-radius sphere meshes (`ovito_he_bubbles.vtk` + OVITO 3.0.0dev pressure-binned `ovito_he_bub_{empty,eq,over}.vtk`), colored by internal Carnahan–Starling pressure $P_{\text{He}}$ (GPa) with synchronized `turbo` colorbar and Panel (d) trapped-He depth histogram in `render_silicon_3d.py`.
+
+2. **Workflow Commands:**
+```powershell
+# Step 1: Extract smooth VTK isosurface, surface mesh, {311} ribbons & f_a < 0.5 defect data
+python scripts/export_ovito_pipeline.py --work-dir <run_dir> [--dual-isosurface] [--am-color-preset magenta]
+
+# Step 2 (Backend A): Assemble OVITO 3.0.0dev session + perspective & XTEM previews
+G:\Files\Projects\Ovito\ovitos.exe scripts/build_ovito_scene.py --work-dir <run_dir> --render-preview
+
+# Step 3a (Backend B - Interactive): Launch PyVista viewer with live f_a threshold & XTEM clip sliders
+#   Hotkeys: [1] Surface  [2] a-Si Shell  [3] {311}/EOR  [4] c-Si V/I  [5] Implanted  [x] XTEM  [p] 3D  [s] Save PNG
+python scripts/render_silicon_3d.py --work-dir <run_dir> --interactive --theme dark
+
+# Step 3b (Backend B - Publication): Render 2x2 multi-panel figure (3D + XTEM + Surface AFM + Depth Profile)
+python scripts/render_silicon_3d.py --work-dir <run_dir> --headless --out <run_dir>/silicon_3d_panel.png
+```
+
+---
+
+## 6. Output Files Reference
 
 Upon simulation completion, the engine generates clean space-delimited ASCII data files in the working directory:
 
@@ -604,6 +771,7 @@ Upon simulation completion, the engine generates clean space-delimited ASCII dat
 | `cumulative_dose_evolution.txt` | Per-ion cumulative tracking in sequential mode (19 columns; `active_depth_A` tracks $D_{98,V}$ and cols 17–19 track dynamic surface mean recession, RMS roughness $R_q$, and peak-valley $R_z$). | `ion dpa_nom vacancies interstitials clusters max_cluster_size delta_rho_uohm_cm fluence_ions_cm2 gb_absorbed_V gb_absorbed_I n_sputtered n_i_surf n_v_surf n_implanted n_backscattered active_depth_A surf_mean_u_A surf_Rq_A surf_Rz_A` |
 | `cumulative_surface_heightfield.txt` | Evolved 2D surface height field grid & local inward normals (when `--dynamic-surface` is enabled). | `# META ...` + `iv iw v_A w_A h_A x_A y_A z_A nx ny nz` |
 | `cumulative_surface_heightfield.vtk` | OVITO / ParaView-ready 3D surface mesh of $u = h(v, w, t)$ (when `--dynamic-surface` and `--export-ovito` are enabled). | Legacy ASCII VTK `POLYDATA` with `height_u_A` & `inward_normal` |
+| `cumulative_surface_rheology.txt` | Sidecar viscoelastic & temporal-envelope telemetry (when `--dynamic-surface` is paired with viscoelastic rheology or `--visc-de-target`/`--visc-lambda1`; keeps `cumulative_dose_evolution.txt` unchanged). | `ion time_s t_ballistic_s t_spike_s dt_flux_s De_spike De_flux h_eff_A eta0_Pa_s eta_eff_mean_Pa_s Rq_A max_slope tau_rms_GPa N1_rms_GPa N2_rms_GPa elastic_rebound_A max_wi stress_diverged Rp_mean_A R_N sputter_yield gas_retention_frac` |
 | `cumulative_amorphous_depth.txt` | Depth-resolved covalent semiconductor amorphization, swelling, and `"+1"` net-excess ledger profile (when `AmorphizationField` is active). | `# META du_A mean_aSi_thickness_A swelling_vol_A3 am_abs_V am_abs_I net_excess_I` + `depth_A mean_fa am_area_frac abs_V abs_I net_I` |
 | `cumulative_amorphous_field.vtk` | Cropped 3D voxel scalar field of $f_a$, `"+1"` net excess (`abs_I - abs_V`), and solid mask (when `AmorphizationField` and `--export-ovito` are active). | Legacy ASCII VTK `STRUCTURED_POINTS` / `STRUCTURED_GRID` with `f_a`, `net_excess_I`, `in_solid` |
 | `cumulative_he_bubbles.txt` | Per-bubble Carnahan–Starling EoS & overpressure catalog (when `HeliumKineticsManager` is active). | `# META ...` + `id x_A y_A z_A depth_A n_vac m_he radius_A he_v_ratio P_GPa Z_CS mu_ex_eV E_detrap_eV is_empty_cavity` |
@@ -620,6 +788,12 @@ Upon simulation completion, the engine generates clean space-delimited ASCII dat
 | `evolved_poly_seed.dump` | LAMMPS dump snapshot of surviving grains (`ITEM: TIMESTEP` = accumulated ions, open-X / periodic-YZ box bounds). | `id x y z radius x_init y_init z_init r_init n_survived_int n_survived_vac` |
 | `evolved_poly_grain_map.txt` | Complete grain evolution ledger tracking initial vs. final radii and dissolution status across all grains. | `new_id_1based orig_id_0based is_active x y z r_init r_final delta_r weight phi1 Phi phi2` |
 | `cumulative_gb_patches.txt` | Plane-projected active GB patch coordinates, normals, areas, and excess defect inventories. | `patch_id grain_i grain_j x_proj y_proj z_proj nx ny nz area_A2 N_I_abs N_V_abs net_excess rho_excess_A2 eta_sink csl_sigma s_gb_nm2` |
+| `evolved_grains.vtk` & `ovito_gb_surface.vtk` | 3D Laguerre-Voronoi grain polyhedra and GB surface VTK meshes (+ 9-bin `ovito_gb_bin_*.vtk` & `ovito_gb_patches.dump` generated by `scripts/export_ovito_pipeline.py`). | Legacy ASCII VTK `POLYDATA` with `CELL_DATA` scalars |
+| `ovito_amorphous_isosurface.vtk` / `ovito_amorphous_core.vtk` | Smoothed, surface-clamped 3D a-Si isosurface mesh at $f_a = 0.50$ (and optional $f_a = 0.85$ core) generated by `scripts/export_ovito_pipeline.py`. | Legacy ASCII VTK `POLYDATA` (`IsoLevel`) |
+| `ovito_surface_heightfield.vtk` & `ovito_rod311_ribbons.vtk` | Triangulated 2D top surface overlay & solid Takeda `{311}` EOR interstitial ribbons for OVITO `TriMeshVis` / PyVista. | Legacy ASCII VTK `POLYDATA` (`height_u_A` / `RodLength_A`, `ClusterSize`, `LocalFa`) |
+| `ovito_he_bubbles.vtk` / `ovito_he_bub_{empty,eq,over,gb}.vtk` | True-radius 3D He bubble spheres, oriented oblate-spheroid GB lenticular bubbles (`lens_a_A, lens_c_A` along `(gb_nx, gb_ny, gb_nz)`), and empty nanocavities colored by internal pressure $P_{\text{He}}$ (GPa). | Legacy ASCII VTK `POLYDATA` (`Pressure_GPa`, `HeAtoms`, `Vacancies`, `HeVRatio`, `Is_GB_Bubble`, `Aspect_c_over_a`) |
+| `ovito_defects_and_loops.data` & `visualization.ovito` | Reconstructed c-Si/metal point defects, oriented crystal blocks, bonded loops, `{311}` dual-rail ribbons, implanted ions, Burgers vector arrows (`ovito_loop_burgers.dump`), and turnkey `OVITO 3.0.0dev` scene + `ovito_preview*.png`. | LAMMPS `atom_style bond` (12 atom / 8 bond types) + `OVITO 3.0.0dev` session |
+| `silicon_3d_panel.png` | Publication 2×2 Silicon decoupled visualization figure (3D perspective, orthographic XTEM, 2D surface AFM map, and 1D profile) from `scripts/render_silicon_3d.py`. | 180-DPI PNG |
 
 ### Console Output Format
 At the conclusion of cumulative simulations, the engine logs crystal-aware defect tallies along with the GB and open-surface conservation ledger:
@@ -678,30 +852,107 @@ At the conclusion of cumulative simulations, the engine logs crystal-aware defec
 
 ---
 
-## 6. Verification Suite
+## 7. Automated Benchmarking, MD Calibration & Optimization Suite
 
-The repository includes native C++20 verification targets and Python CLI/visualization tests:
+The project includes an automated Python toolchain for validation, MD parameter calibration, and optimization:
 
+### 7.1 Primary Frenkel Pair Benchmark across BCC & FCC Metals (10–500 keV)
 ```bash
-# C++20 verification targets (run from repository root after Release build)
+python ../scratch/run_primary_fp_benchmark.py
+```
+Sweeps incident PKA energies from 10 keV to 500 keV across core nuclear metals (Fe, W, Ta, Mo, V), validating surviving Frenkel pair defect production against full-MD benchmarks (Setyawan 2011, Sand 2013, Stoller 2000, Malerba 2007).
+
+### 7.2 FCC Defect Morphology & Dislocation Reaction Verification Suite
+```bash
+python ../scratch/test_fcc_clusters_and_reactions.py
+```
+Validates the SFE-coupled cluster branching ratio (Cu vs. Al), CLI `--sfe` overrides (316L stainless steel vs. Pt), fast SIA sweep channel clearing of SFTs, and thermal annealing coarsening in Ni.
+
+### 7.3 Accelerated Morphology Optimizer
+```bash
+python ../optimize_morphology_150keV.py
+```
+Uses a 2-stage continuous optimizer (Latin Hypercube DoE + Bounded Nelder-Mead Downhill Simplex) to automatically tune $R_s$ and $\sigma_i$ at 150 keV against MD targets.
+
+### 7.4 High-Energy Polycrystal Fluence Suite & Native C++ Milestone Verification
+```bash
+# C++20 verification targets (run from BCA_working root after Release build)
 .\build\Release\test_milestone1.exe
 .\build\Release\test_milestone2.exe
 .\build\Release\test_milestone3.exe
 .\build\Release\test_high_temp_enhancements.exe
 .\build\Release\test_surface_heightfield.exe
+.\build\Release\test_surface_viscoelastic.exe
 .\build\Release\test_silicon_diamond.exe
 .\build\Release\test_he_silicon_bubbles.exe
 .\build\Release\test_he_metals_bubbles.exe
-
-# Python CLI test
 python tests/test_cumulative_physics.py
+python scripts/run_open_transport_letter_study.py --quick
+
+# 100 keV Fe/W 1,239-grain fluence sweep & automated analysis
+python Testing/HighEnergy/run_experiment.py
+python Testing/HighEnergy/analyze_experiment.py
+```
+`test_milestone1/2/3.exe`, `test_high_temp_enhancements.exe` (Tests 1–10), `test_surface_heightfield.exe` (Tests 1–8), `test_silicon_diamond.exe` (Silicon Phase 1+2 Gates 1–4: constants/$T_d$ duality/SRV rescaling, `10 keV B -> Si` channeling & dynamic dechanneling, flux-shifted $T_c(\dot{\Phi})$ & 900 K SPER EOR `"+1"` release, swelled a-Si sputter erosion sweep & single/polycrystal `2 keV Ar -> Si` exact conservation under $D_V > D_I$ Strang splitting), `tests/test_cumulative_physics.py`, and `tests/test_surface_benchmark.py` verify Laguerre-Voronoi topology, 27-neighbor graph thermal spikes, Bai loop emission, Phase 4B displacement-triggered rebaking, oblique sputtering + isolated implanted ion ledgers, 1D loop image-force escape vs. GB shielding competition, Arrhenius vacancy surface sink activation, Debye $\nu_0$ & ungated low-$T$ kinetics, coupled Stage V $K_{\text{net}}$ + Water-Filling SIA absorption, Stage 3D thermal climb (`C_V^eq` + screening $\lambda_{\text{scr}, j}$), homologous $0.25/0.28\,T_m$ dislocation reaction gates, dynamic $D_{98,V}$ & element $\rho_F$, HCP Ti `<a>`/`<c>` loops, and 2D dynamic surface height field geometry/splat/athermal downhill funneling/energy-coupled ballistic + oblique Bradley–Harper ripples/conserved Ehrlich–Schwoebel mounding/polycrystal GB thermal grooving & differential grain sputtering/spectral Mullins relaxation/receding-surface sweep/VTK export (`benchmark/run_surface_benchmark.py` for low-energy high-fluence Fe/W surface evolution + 20-snapshot PNG suites). `Testing/HighEnergy/run_experiment.py` and `analyze_experiment.py` archive multi-fluence snapshots and audit open-surface `mass_conserved` invariance.
+
+### 7.5 Automated MD RCS Calibration Suite
+
+To extend calibrated ballistic glide parameters ($\Delta R_{\text{glide}}$ and $k_i^{\text{1D}}$) to arbitrary elements and interatomic potentials without manual LAMMPS/OVITO scripting, `automation/` provides a standalone MD calibration pipeline anchored to `src/core/elements_database.json`.
+
+#### Architecture (`automation/`)
+- **`run_rcs_calibration.py`:** Unified CLI orchestrator managing Stage 1 equilibration, Stage 1.5 recoil energy calibration, Stage 2 concurrent shooting, Stage 3 OVITO extraction, diff preview export, and permission-gated 4-way database synchronization.
+- **`potential_adapter.py`:** Auto-detects LAMMPS `pair_style` (`eam/fs`, `eam/alloy`, `eam`, `meam`, `adp`, `tersoff`, `sw`, `pace`, `snap`, or custom `--pair-template`), verifies element membership against potential headers, and selects short-range ZBL overlay transitions (`0.4~1.0` hardened vs. `0.7~1.5` unhardened).
+- **`crystal_geometry.py` & `lammps_templates.py`:** Generates centered periodic slabs (`Atom ID 1` at $(0,0,0)$) honoring exact `(a0, c0)` and $c/a$ ratios from `elements_database.json` across BCC, FCC, and 3-Plane HCP (`{0001}`, `{10-10}`, `{10-11}`).
+- **`recoil_calibrator.py` & `ws_extractor.py`:** Selects clean single-FP recoil energies, runs OVITO Wigner-Seitz + displacement analysis with NVT heat-sink auto-expansion, fits $k_i^{\text{1D}}$ and $\Delta R_{\text{glide}}$, and weights HCP planes `1:3:6`.
+- **`db_updater.py`:** Dry-run preview by default; `--apply` / `--apply-from` backs up to `automation/backups/` and updates `src/core/elements_database.json`, `SUPPORT/data_tables/element_properties_library.md`, `elements_db.py`, and `src/core/MaterialDatabase.cpp` (with optional `--rebuild`).
+
+```powershell
+python -B BCA_v0.2/automation/run_rcs_calibration.py --element Ti --potential KiCalculation/CuAgAuNiPdPtAlPbFeMoTaWMgCoTiZr_Zhou04.eam.alloy --angles full --accel gpu
+python -B BCA_v0.2/tests/test_rcs_automation.py -v
 ```
 
-These tests verify Laguerre-Voronoi topology, 27-neighbor graph thermal spikes, Bai loop emission, Phase 4B displacement-triggered rebaking, oblique sputtering + isolated implanted ion ledgers, 1D loop image-force escape vs. GB shielding, Arrhenius vacancy surface sink activation, Debye $\nu_0$ & ungated low-$T$ kinetics, coupled Stage V $K_{\text{net}}$ + Water-Filling SIA absorption, Stage 3D thermal climb (`C_V^eq` + screening $\lambda_{\text{scr}, j}$), homologous $0.25/0.28\,T_m$ dislocation reaction gates, dynamic $D_{98,V}$ & element $\rho_F$, HCP Ti `<a>`/`<c>` loops, 2D dynamic surface height field physics, Silicon Phase 1–3 diamond-cubic amorphization/SPER kinetics, and `He -> Si` and `He -> Metals` coupled bubble evolution & TDS.
+### 7.6 Automated Primary Frenkel Pair Matrix Benchmark (NRT & MD up to 1 MeV)
+
+`BCA_v0.2/benchmark/run_fp_benchmark.py` automates primary Frenkel-pair (FP), real-space Euclidean cluster, and $n>6$ SIA dislocation loop benchmarks from `1 keV` to `1 MeV` against NRT-1975, Arc-dpa, literature MD, and manual MD datasets.
+
+```powershell
+python -B BCA_v0.2/benchmark/run_fp_benchmark.py --elements core --workers 4
+python -B BCA_v0.2/tests/test_fp_benchmark.py -v
+```
+
+### 7.7 Automated Depth-Resolved Spatial Benchmark
+
+`BCA_v0.2/benchmark/run_depth_benchmark.py` provides an automated **free-surface ($x = 0$) depth-resolved & spatial distribution benchmark** (`--seed --export-ovito --export-subdomains`) across core metals (`Fe, W, Cu, Ni, Ti`) at `300 K` from `10 keV` to `1000 keV`, comparing trajectory-matched subdomains, nuclear damage energy bins, real-space clusters/$n>6$ loops, and Biersack PRAL / optional SRIM `RANGE_3D.txt` profiles.
+
+```powershell
+python -B BCA_v0.2/benchmark/run_depth_benchmark.py --elements core --workers 8 --work-dir BCA_v0.2/benchmark/depth_runs/baseline_core_5metals
+python -B BCA_v0.2/tests/test_depth_benchmark.py -v
+```
+
+### 7.8 Automated Damage Accumulation Benchmark
+
+`BCA_working/benchmark/run_accumulation_benchmark.py` (powered by `benchmark/accumulation/accum_runner.py`, `accum_models.py`, `accum_ovito.py`, and `accum_report_generator.py`) automates finite-fluence cumulative damage accumulation benchmarking at fixed energy (`500 keV`), flux (`1.0e13 ions/(cm²·s)`), and max fluence (`1.0e14 ions/cm²`) across five temperature regimes (`300 K` Mode 1 plus `0.50 Tm`, `0.55 Tm`, `0.60 Tm`, and `0.70 Tm` Mode 2) for core metals (`Fe, W, Cu, Ni, Ti`) alongside matching `Fe`/`W` Polycrystal GB (Phase 0–4B) cells, capturing 20 `evo_frames/step_<N>/` snapshots, outlier-immune effective damage depth $D_{\max} = 1.02 \max(P_{99}(E_{\text{dam}}), P_{98}(\text{Vac}), P_{98}(\text{Imp}))$, 20-slab ($\Delta x = D_{\max}/20$) end-state volumetric/areal/line densities, HCP `<a>`/`<c>` loop classification with $\Omega_{\text{HCP}}$, `fit_schilling_nakagawa` unsaturated/annealed regime detection, conservation audits, and optional GUI-ported OVITO 3D scene rendering (`--render-ovito-preview --ovito-frames 4,10,15,20`).
+
+```powershell
+python -B BCA_working/benchmark/run_accumulation_benchmark.py --workers 8 --work-dir BCA_working/benchmark/accum_runs/working_500keV_5metals_5temps
+python -B BCA_working/benchmark/run_accumulation_benchmark.py --elements Fe,W --poly-elements Fe,W --workers 8 --render-ovito-preview --ovito-frames 4,10,15,20
+python -B BCA_working/tests/test_accumulation_benchmark.py -v
+```
+
+### 7.9 Automated Silicon (Diamond Cubic) & $\text{He} \to \text{Si}$ Comprehensive Benchmark (Phase 4 & H5)
+
+`BCA_working/benchmark/run_silicon_benchmark.py` (powered by `benchmark/silicon/silicon_runner.py`, `silicon_models.py`, `silicon_report_generator.py`, and `data/default_silicon_config.json`) automates full semiconductor validation across 48 cells in four sub-suites: (1) `B/P/As -> Si` ($10\text{–}50\text{ keV}$) amorphous SRIM-2013 $R_p$ parity & `<110>/<100>/random` channeling profiles (`figSi1_channeling_and_srim.png`), (2) 18-cell `10 keV Si -> Si` flux-shifted $T_c(\dot{\Phi})$ amorphization phase diagram with Morehead–Crowder Arrhenius fit & `{311}` rod nucleation (`figSi2_tc_phase_diagram.png`), (3) 8-cell `2 keV Ar -> Si` single/polycrystal swelling, oblique Bradley–Harper ripples, paired Orchard viscous flow ON/OFF comparison, and extended surface volume balance audit (`figSi3_surface_swelling_orchard.png`), and (4) 13-cell `He -> Si` suite (`--suites he_bubbles`) covering $0.1\text{–}40\text{ keV}$ SRIM-2013 stopping, $0.5\text{–}2\text{ keV}$ shallow dynamic-surface blistering, and `10 keV` post-anneal coarsening + linear-ramp TDS effusion (`figSi4_he_bubbles_and_tds.png` + `Silicon_Benchmark_Report.md`).
+
+```powershell
+python -B BCA_working/benchmark/run_silicon_benchmark.py --workers 6 --out-dir BCA_working/benchmark/silicon_runs/phase4_silicon_full
+python -B BCA_working/benchmark/run_silicon_benchmark.py --suites he_bubbles --workers 6 --out-dir BCA_working/benchmark/silicon_runs/phaseH5_he_bubbles
+python -B BCA_working/tests/test_silicon_benchmark.py -v
+python -B BCA_working/tests/test_silicon_visualization.py -v
+```
 
 ---
 
-## 7. Built-in Element Properties Library
+## 8. Built-in Element Properties Library
 
 The simulator includes an authoritative, comprehensive built-in library of **92 elements** ($Z=1$ to $Z=92$), providing atomic, crystallographic, threshold displacement, decoupled 3D/1D defect migration, stacking fault energy, and thermodynamic data.
 
@@ -739,8 +990,9 @@ The simulator includes an authoritative, comprehensive built-in library of **92 
 | **Silicon (Si)** | 14 | Diamond | 5.431 | 2.329 | **55.0** | 12.5 | 20.0 | 20.0 | **0.900** | **0.900** | 0.45 | 0.00 | 1687 | 8430 | 2.00 | -0.500 | 0.970 |
 | **Carbon (C)** | 6 | Diamond | 3.567 | 3.515 | — | 25.0 | 69.0 | 97.0 | **1.400** | **1.400** | 1.80 | 0.00 | 3823 | 18350 | 17.53 | -1.000 | 0.710 |
 
-*Complete 92-element table available at:* [SUPPORT/data_tables/element_properties_library.md](SUPPORT/data_tables/element_properties_library.md)
+*Complete 92-element table available at:* [SUPPORT/data_tables/element_properties_library.md](file:///g:/Files/Projects/BCA_Simulator/BCA_v0.2/SUPPORT/data_tables/element_properties_library.md)
 
 ### Library Access APIs
 - **C++:** `MaterialDatabase::get_properties(int Z)`, `MaterialDatabase::get_properties("Cu")`, `MaterialDatabase::get_stacking_fault_energy_mJ_m2(Z)`, `MaterialDatabase::get_vacancy_formation_energy_eV(Z)`, `MaterialDatabase::get_frenkel_pair_resistivity_uohm_cm_per_atpct(Z)`.
-- **JSON:** `src/core/elements_database.json` (source data synchronized with `src/core/MaterialDatabase.cpp` and `SUPPORT/data_tables/element_properties_library.md`).
+- **Python:** `import elements_db; el = elements_db.get_element("Cu")`.
+- **JSON:** `src/core/elements_database.json` (synchronizable together with `elements_db.py`, `MaterialDatabase.cpp`, and `SUPPORT/data_tables/element_properties_library.md` via `automation/run_rcs_calibration.py`).

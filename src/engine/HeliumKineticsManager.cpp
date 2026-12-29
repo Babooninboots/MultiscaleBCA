@@ -13,6 +13,125 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+namespace {
+
+// Overflow- and subnormal-free scaled complementary error function erfcx(z) = exp(z^2)*erfc(z) for z >= 0.
+// Switches to 9-term asymptotic expansion at z >= 20 (last term ~1.2e-17, zero subnormal precision loss).
+inline double erfcx_safe(double z) {
+    if (z < 0.0) z = 0.0;
+    if (z < 20.0) {
+        return std::exp(z * z) * std::erfc(z);
+    }
+    const double inv_2z2 = 1.0 / (2.0 * z * z);
+    double term = 1.0;
+    double sum = 1.0;
+    for (int k = 1; k <= 8; ++k) {
+        term *= -static_cast<double>(2 * k - 1) * inv_2z2;
+        sum += term;
+    }
+    constexpr double INV_SQRT_PI = 0.56418958354775628695;
+    return (INV_SQRT_PI / z) * sum;
+}
+
+// Exact mutually exclusive 3-branch probabilities for 1D reaction-diffusion on x > 0 with
+// absorbing free surface at x = 0 and uniform bulk sink strength k2_sink = 1 / lambda^2:
+//   p_out  = 0.5 * [exp(-2ab)*erfc(a-b) + exp(+2ab)*erfc(a+b)]  (exact inverse-Gaussian CDF)
+//   p_surv = exp(-b^2) * erf(a)                                  (still mobile in bulk at dt)
+//   p_cap  = 1 - p_out - p_surv                                  (captured by bulk sinks)
+// where a = x / (2*sqrt(D*dt)), b = sqrt(k2_sink * D * dt).
+inline void eval_1d_reaction_diffusion_probs(
+    double x_A,
+    double k2_sink_A2,
+    double D_dt_A2,
+    bool surface_sink_on,
+    double& p_out,
+    double& p_surv,
+    double& p_cap
+) {
+    const double k2 = std::max(0.0, k2_sink_A2);
+    if (D_dt_A2 <= 1.0e-30) {
+        p_out = (surface_sink_on && x_A <= 0.0) ? 1.0 : 0.0;
+        p_cap = 0.0;
+        p_surv = 1.0 - p_out;
+        return;
+    }
+    if (!surface_sink_on) {
+        p_out = 0.0;
+        const double b2 = k2 * D_dt_A2;
+        p_surv = (b2 < 700.0) ? std::exp(-b2) : 0.0;
+        p_cap = std::max(0.0, 1.0 - p_surv);
+        return;
+    }
+    if (x_A <= 0.0) {
+        p_out = 1.0;
+        p_surv = 0.0;
+        p_cap = 0.0;
+        return;
+    }
+    const double s_Ddt = std::sqrt(D_dt_A2);
+    const double a = x_A / (2.0 * s_Ddt);
+    if (k2 <= 1.0e-24) {
+        p_out = std::clamp(std::erfc(a), 0.0, 1.0);
+        p_surv = std::clamp(std::erf(a), 0.0, 1.0 - p_out);
+        p_cap = 0.0;
+        return;
+    }
+    const double k = std::sqrt(k2);
+    const double b = k * s_Ddt;
+    const double two_ab = x_A * k;
+    const double a2_b2 = a * a + b * b;
+    const double exp_ab2 = (a2_b2 < 700.0) ? std::exp(-a2_b2) : 0.0;
+    const double term2 = exp_ab2 * erfcx_safe(a + b);
+    double term1 = 0.0;
+    if (a >= b) {
+        term1 = exp_ab2 * erfcx_safe(a - b);
+    } else {
+        const double exp_2ab = (two_ab < 700.0) ? std::exp(-two_ab) : 0.0;
+        term1 = 2.0 * exp_2ab - exp_ab2 * erfcx_safe(b - a);
+    }
+    p_out = std::clamp(0.5 * (term1 + term2), 0.0, 1.0);
+    const double b2 = b * b;
+    p_surv = std::clamp(((b2 < 700.0) ? std::exp(-b2) : 0.0) * std::erf(a), 0.0, 1.0 - p_out);
+    p_cap = std::max(0.0, 1.0 - p_out - p_surv);
+}
+
+// Sample conditional depth x(dt) > 0 for a diffuser that ALREADY survived the absorbing wall x = 0:
+//   f(x | surv) proportional to exp(-(x-x0)^2 / (2*sig^2)) - exp(-(x+x0)^2 / (2*sig^2))
+// Strictly positive (zero secondary deletion / zero double-counting of surface outgassing).
+inline double sample_absorbing_wall_surviving_depth(
+    double x0,
+    double sigma_x,
+    double min_depth,
+    double max_depth,
+    std::mt19937& rng
+) {
+    const double x_start = std::max(min_depth, x0);
+    if (sigma_x <= 1.0e-9) return std::clamp(x_start, min_depth, max_depth);
+    std::uniform_real_distribution<double> u01(0.0, 1.0);
+    std::normal_distribution<double> n01(0.0, 1.0);
+
+    // Small x0/sigma asymptotic limit is Rayleigh: x = sigma * sqrt(-2 * ln(U))
+    if (x_start < 0.25 * sigma_x) {
+        double u = std::max(1.0e-12, 1.0 - u01(rng));
+        double x_ray = sigma_x * std::sqrt(-2.0 * std::log(u));
+        return std::clamp(x_ray, min_depth, max_depth);
+    }
+
+    const double inv_sig2 = 1.0 / (sigma_x * sigma_x);
+    for (int attempt = 0; attempt < 32; ++attempt) {
+        double x_prop = std::abs(x_start + sigma_x * n01(rng));
+        double p_acc = std::tanh(x_prop * x_start * inv_sig2);
+        if (u01(rng) < p_acc) {
+            return std::clamp(x_prop, min_depth, max_depth);
+        }
+    }
+    double u = std::max(1.0e-12, 1.0 - u01(rng));
+    double x_fallback = sigma_x * std::sqrt(-2.0 * std::log(u));
+    return std::clamp(x_fallback, min_depth, max_depth);
+}
+
+} // namespace
+
 HeliumKineticsManager::HeliumKineticsManager(
     const SimulationConfig& cfg,
     const MaterialProperties& target_props,
@@ -266,21 +385,38 @@ void HeliumKineticsManager::sync_released_he(
     }
 }
 
-void HeliumKineticsManager::deposit_bubble_elastic_delta(
-    const Vector3D& pos,
-    double dV_el_A3,
+void HeliumKineticsManager::rebuild_bubble_elastic_dome(
+    const PersistentDefectRegistry& registry,
     SurfaceHeightField* surf_field
 ) {
-    if (std::abs(dV_el_A3) <= 1e-15) return;
-    total_bubble_el_vol_A3 += dV_el_A3;
+    total_bubble_el_vol_A3 = 0.0;
     if (surf_field) {
-        // Negative delta_vol lifts surface toward vacuum (-h) with Boussinesq/Mindlin half-space dome width
-        double vc = pos.dot(boundary.get_v_axis());
-        double wc = pos.dot(boundary.get_w_axis());
-        double depth_b = std::max(props.a0, boundary.get_depth_below_surface_A(pos));
-        double L_min = std::min(surf_field->get_Lv(), surf_field->get_Lw());
-        double sigma_dome = std::clamp(0.65 * depth_b, config.surface_splat_sigma_A, std::max(config.surface_splat_sigma_A, 0.28 * L_min));
-        surf_field->deposit_volume_vw(vc, wc, -dV_el_A3, sigma_dome);
+        surf_field->clear_elastic_dome();
+    }
+    const Vector3D v_axis = boundary.get_v_axis();
+    const Vector3D w_axis = boundary.get_w_axis();
+    const double L_min = surf_field ? std::min(surf_field->get_Lv(), surf_field->get_Lw()) : 0.0;
+    const auto& clusters = registry.get_all_clusters();
+
+    for (auto it = bubble_el_vol_A3.begin(); it != bubble_el_vol_A3.end(); ) {
+        auto cit = clusters.find(it->first);
+        if (cit == clusters.end() || !cit->second.is_bubble() || it->second.vol_A3 <= 1e-15) {
+            it = bubble_el_vol_A3.erase(it);
+            continue;
+        }
+        const Vector3D& cpos = cit->second.centroid;
+        it->second.pos_A = cpos;
+        const double vol_el = it->second.vol_A3;
+        total_bubble_el_vol_A3 += vol_el;
+        if (surf_field) {
+            // Negative delta_vol lifts surface toward vacuum (-h) with Boussinesq/Mindlin half-space dome width
+            double vc = cpos.dot(v_axis);
+            double wc = cpos.dot(w_axis);
+            double depth_b = std::max(props.a0, boundary.get_mass_depth_below_surface_A(cpos));
+            double sigma_dome = std::clamp(0.65 * depth_b, config.surface_splat_sigma_A, std::max(config.surface_splat_sigma_A, 0.28 * L_min));
+            surf_field->add_elastic_dome_vw(vc, wc, -vol_el, sigma_dome);
+        }
+        ++it;
     }
 }
 
@@ -299,7 +435,7 @@ int HeliumKineticsManager::run_shallow_cap_rupture(
     for (const auto& [cid, c] : registry.get_all_clusters()) {
         if (!c.is_bubble() || c.size <= 0) continue;
         auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
-        double depth_c = boundary.get_depth_below_surface_A(c.centroid);
+        double depth_c = boundary.get_mass_depth_below_surface_A(c.centroid);
         double t_lig = depth_c - eos.R_A;
 
         bool geom_breach = (t_lig <= 0.5 * a0);
@@ -323,12 +459,8 @@ int HeliumKineticsManager::run_shallow_cap_rupture(
         int32_t m_he = c.he_atoms;
         int32_t n_vac = c.size;
 
-        // Reverse any prior elastic bubble uplift before removing the bubble
-        auto el_it = bubble_el_vol_A3.find(cid);
-        if (el_it != bubble_el_vol_A3.end()) {
-            deposit_bubble_elastic_delta(cpos, -el_it->second, surf_field);
-            bubble_el_vol_A3.erase(el_it);
-        }
+        // Remove elastic dome entry for bursted bubble (rebuilt cleanly below)
+        bubble_el_vol_A3.erase(cid);
 
         // Transfer all He directly to surface outgassed ledger before erasing cluster (zero double-release)
         c.he_atoms = 0;
@@ -342,6 +474,9 @@ int HeliumKineticsManager::run_shallow_cap_rupture(
         }
         total_burst_bubbles++;
         burst_count++;
+    }
+    if (burst_count > 0) {
+        rebuild_bubble_elastic_dome(registry, surf_field);
     }
     return burst_count;
 }
@@ -484,7 +619,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
         const double cos_psi = is_gb ? std::clamp(std::cos(c.gb_dihedral_rad), -0.85, 0.85) : 0.0;
         const double fv_lens = is_gb ? std::max(0.02, 1.0 - 1.5 * cos_psi + 0.5 * cos_psi * cos_psi * cos_psi) : 1.0;
         const double inv_cbrt_fv = 1.0 / std::cbrt(fv_lens);
-        const double depth_c = boundary.get_depth_below_surface_A(cpos);
+        const double depth_c = boundary.get_mass_depth_below_surface_A(cpos);
 
         if (!use_aniso) {
             // Bit-identical isotropic path for Silicon (DIAMOND) or --no-he-aniso-lp
@@ -805,7 +940,9 @@ int HeliumKineticsManager::run_bubble_coalescence(PersistentDefectRegistry& regi
                 // Transfer tracked elastic uplift key to surviving bubble without altering net surface volume
                 auto el_it = bubble_el_vol_A3.find(drop);
                 if (el_it != bubble_el_vol_A3.end()) {
-                    bubble_el_vol_A3[keep] += el_it->second;
+                    auto& dst = bubble_el_vol_A3[keep];
+                    dst.vol_A3 += el_it->second.vol_A3;
+                    dst.pos_A = c_keep.centroid;
                     bubble_el_vol_A3.erase(el_it);
                 }
 
@@ -1297,19 +1434,13 @@ void HeliumKineticsManager::refresh_pressures_and_elastic_swelling(
     const double el_coeff = (3.0 * (1.0 - nu_val)) / std::max(1e-6, 2.0 * mu_shear);
 
     // Clean up any vanished bubble keys from elastic swelling map
-    std::vector<int32_t> stale_cids;
-    for (const auto& [cid, vol] : bubble_el_vol_A3) {
-        auto it = registry.get_all_clusters().find(cid);
-        if (it == registry.get_all_clusters().end() || !it->second.is_bubble()) {
-            stale_cids.push_back(cid);
+    for (auto it = bubble_el_vol_A3.begin(); it != bubble_el_vol_A3.end(); ) {
+        auto cit = registry.get_all_clusters().find(it->first);
+        if (cit == registry.get_all_clusters().end() || !cit->second.is_bubble()) {
+            it = bubble_el_vol_A3.erase(it);
+        } else {
+            ++it;
         }
-    }
-    for (int32_t cid : stale_cids) {
-        double old_v = bubble_el_vol_A3[cid];
-        if (std::abs(old_v) > 1e-15) {
-            deposit_bubble_elastic_delta(Vector3D{0.0, 0.0, 0.0}, -old_v, surf_field);
-        }
-        bubble_el_vol_A3.erase(cid);
     }
 
     for (const auto& [cid, c_const] : registry.get_all_clusters()) {
@@ -1317,6 +1448,7 @@ void HeliumKineticsManager::refresh_pressures_and_elastic_swelling(
         auto& c = registry.get_cluster(cid);
         if (c.he_atoms <= 0) {
             c.bubble_pressure_GPa = 0.0;
+            bubble_el_vol_A3.erase(cid);
             continue;
         }
         auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
@@ -1334,14 +1466,16 @@ void HeliumKineticsManager::refresh_pressures_and_elastic_swelling(
             double dP_over = std::max(0.0, eos.P_eV_A3 - P_laplace);
             // Cap elastic strain contribution at physical 25% of cavity volume to stay in linear elasticity
             double target_el_vol = std::min(0.25 * eos.V_cav_A3, el_coeff * dP_over * eos.V_cav_A3);
-            double prev_el_vol = bubble_el_vol_A3.count(cid) ? bubble_el_vol_A3[cid] : 0.0;
-            double delta_el = target_el_vol - prev_el_vol;
-            if (std::abs(delta_el) > 1e-12) {
-                deposit_bubble_elastic_delta(c.centroid, delta_el, surf_field);
-                bubble_el_vol_A3[cid] = target_el_vol;
+            if (target_el_vol > 1e-15) {
+                bubble_el_vol_A3[cid] = BubbleElasticEntry{target_el_vol, c.centroid};
+            } else {
+                bubble_el_vol_A3.erase(cid);
             }
         }
     }
+
+    // Rebuild elastic_dome_heights from scratch over active bubbles (zero centroid-drift dipoles, exact volume)
+    rebuild_bubble_elastic_dome(registry, surf_field);
 }
 
 int64_t HeliumKineticsManager::advance_helium_kinetics(
@@ -1392,17 +1526,47 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
     }
 
     // =========================================================================
-    // Step H-B0 (Phase M2): Interstitial He_k Thermal Dissociation, Slow Drift
-    //                       & Trap Mutation (ONLY for metals with self_trap_active)
+    // Step H-B0 (Phase M2): Interstitial He_k Thermal Dissociation, Reaction-
+    //                       Diffusion Mobility (He_2/He_3) & Trap Mutation
     // =========================================================================
     const double D_he = get_D_he_A2_s(T_K, he_params);
     const double area = std::max(100.0, boundary.get_control_area_A2());
     const double depth_eff = std::max(50.0, active_depth_A);
     const double V_kin = area * depth_eff;
+    const double r_he_v = 1.8 * MaterialDatabase::get_nearest_neighbor_A(props); // ~4.23 A in Si
+    const double r_he_he = 2.5 * a0; // Long-range elastic He-He capture radius in metals (Becquart 2006)
+    const double r_he_cap_pad = 0.5 * a0;
+    const Vector3D v_axis = boundary.get_v_axis();
+    const Vector3D w_axis = boundary.get_w_axis();
     std::uniform_real_distribution<double> u01(0.0, 1.0);
     std::normal_distribution<double> n01(0.0, 1.0);
 
     if (self_trap_active && !int_he_clusters.empty()) {
+        // Pre-collect vacancy/bubble sinks so mobile He_2/He_3 clusters undergo proper
+        // reaction-diffusion competition (He_k + V -> He_k V) instead of bypassing vacancies.
+        struct VacSinkH0 {
+            bool is_cluster{false};
+            int32_t id{-1};
+            double u_depth{0.0};
+            double weight_base{1.0};
+        };
+        std::vector<VacSinkH0> vac_sinks_h0;
+        double k2_vac_h0 = 0.0;
+        for (const auto& [cid, c] : registry.get_all_clusters()) {
+            if (c.type != DefectType::VACANCY || c.size <= 0 || c.is_loop || c.is_sft) continue;
+            double R_cap = std::max(r_he_v, c.radius + r_he_cap_pad);
+            double w = 4.0 * M_PI * R_cap;
+            k2_vac_h0 += w / V_kin;
+            vac_sinks_h0.push_back(VacSinkH0{true, cid, c.centroid.dot(u_axis), w});
+        }
+        for (const auto& d : registry.get_all_defects()) {
+            if (!d.active || d.type != DefectType::VACANCY || d.cluster_id >= 0) continue;
+            double w = 4.0 * M_PI * r_he_v;
+            k2_vac_h0 += w / V_kin;
+            vac_sinks_h0.push_back(VacSinkH0{false, d.id, d.pos.dot(u_axis), w});
+        }
+        std::unordered_map<int32_t, int32_t> promoted_vac_h0;
+
         constexpr double NU0_DISS = 1.0e13;
         for (auto& ic : int_he_clusters) {
             if (!ic.active || ic.m_he < 2) continue;
@@ -1430,26 +1594,108 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
             }
             if (!ic.active || ic.m_he < 2) continue;
 
-            // 2. Slow mobility for small clusters He_2, He_3 (Em_k = Em_He + 0.15*(k-1))
+            // 2. Exact 1D reaction-diffusion competition for mobile small clusters He_2, He_3
             if (ic.m_he <= 3) {
                 double em_k = he_params.he_em_eV + 0.15 * static_cast<double>(ic.m_he - 1);
                 double arg_m = -em_k / (kB * T_K);
                 double D_k = (arg_m > -80.0) ? (he_params.he_d0_A2_s * std::pow(static_cast<double>(ic.m_he), -1.5) * std::exp(arg_m)) : 0.0;
-                double sig_k = std::min(std::sqrt(2.0 * D_k * delta_t_s / 3.0), 0.25 * depth_eff);
-                if (sig_k > 0.1) {
-                    Vector3D np = boundary.apply_boundary(ic.pos + Vector3D{n01(rng), n01(rng), n01(rng)} * sig_k);
-                    double dn = boundary.get_depth_below_surface_A(np);
-                    if (dn < 0.0) {
-                        if (config.enable_surface_sink) {
-                            he_outgassed_surface += ic.m_he;
-                            ic.m_he = 0;
-                            ic.active = false;
-                            continue;
-                        } else {
-                            np += u_axis * (-dn + 0.5 * a0);
+                double D_dt_k = D_k * delta_t_s;
+                if (D_dt_k > 1.0e-18) {
+                    double x_surf_k = boundary.get_depth_below_surface_A(ic.pos);
+                    double p_out_k = 0.0, p_surv_k = 1.0, p_cap_k = 0.0;
+                    eval_1d_reaction_diffusion_probs(
+                        x_surf_k, k2_vac_h0, D_dt_k, config.enable_surface_sink,
+                        p_out_k, p_surv_k, p_cap_k
+                    );
+
+                    double u_branch = u01(rng);
+                    if (u_branch < p_out_k) {
+                        he_outgassed_surface += ic.m_he;
+                        ic.m_he = 0;
+                        ic.active = false;
+                        continue;
+                    }
+                    if (u_branch < p_out_k + p_cap_k && !vac_sinks_h0.empty()) {
+                        // Atomic capture of all ic.m_he atoms by depth-localized vacancy/bubble sink (He_k + V -> He_k V)
+                        double u_ic = ic.pos.dot(u_axis);
+                        double L_diff_k = std::sqrt(2.0 * D_dt_k);
+                        double z_scale_k = std::max(25.0, std::min(L_diff_k, 150.0));
+                        double w_sum_k = 0.0;
+                        std::vector<double> w_loc_k(vac_sinks_h0.size(), 0.0);
+                        for (size_t si = 0; si < vac_sinks_h0.size(); ++si) {
+                            double du_s = std::abs(u_ic - vac_sinks_h0[si].u_depth);
+                            w_loc_k[si] = vac_sinks_h0[si].weight_base * std::exp(-std::min(20.0, du_s / z_scale_k));
+                            w_sum_k += w_loc_k[si];
+                        }
+                        if (w_sum_k > 1.0e-18) {
+                            double pick = u01(rng) * w_sum_k;
+                            size_t chosen = vac_sinks_h0.size() - 1;
+                            double acc = 0.0;
+                            for (size_t si = 0; si < vac_sinks_h0.size(); ++si) {
+                                acc += w_loc_k[si];
+                                if (acc >= pick) {
+                                    chosen = si;
+                                    break;
+                                }
+                            }
+                            const auto& sk = vac_sinks_h0[chosen];
+                            bool captured = false;
+                            if (sk.is_cluster && registry.get_all_clusters().count(sk.id)) {
+                                auto& c = registry.get_cluster(sk.id);
+                                c.he_atoms += ic.m_he;
+                                c.is_loop = false;
+                                c.is_glissile = false;
+                                captured = true;
+                            } else if (!sk.is_cluster) {
+                                int32_t vid = sk.id;
+                                auto pit = promoted_vac_h0.find(vid);
+                                if (pit != promoted_vac_h0.end() && registry.get_all_clusters().count(pit->second)) {
+                                    registry.get_cluster(pit->second).he_atoms += ic.m_he;
+                                    captured = true;
+                                } else if (vid >= 0 && vid < static_cast<int32_t>(registry.get_all_defects().size())) {
+                                    const auto& vd = registry.get_defect(vid);
+                                    if (vd.active && vd.cluster_id < 0) {
+                                        int32_t new_cid = registry.create_cluster(DefectType::VACANCY, {vid});
+                                        if (new_cid >= 0) {
+                                            registry.get_cluster(new_cid).he_atoms = ic.m_he;
+                                            promoted_vac_h0[vid] = new_cid;
+                                            captured = true;
+                                        }
+                                    } else if (vd.active && vd.cluster_id >= 0 && registry.get_all_clusters().count(vd.cluster_id)) {
+                                        registry.get_cluster(vd.cluster_id).he_atoms += ic.m_he;
+                                        captured = true;
+                                    }
+                                }
+                            }
+                            if (captured) {
+                                ic.m_he = 0;
+                                ic.active = false;
+                                continue;
+                            }
                         }
                     }
-                    ic.pos = np;
+
+                    // p_surv branch: sample conditional surviving depth (> 0, zero secondary outgassing deletion)
+                    // plus bounded lateral (v, w) Brownian hop.
+                    double sig_u = std::min(std::sqrt(2.0 * D_dt_k), 0.25 * depth_eff);
+                    double sig_lat = std::min(std::sqrt(2.0 * D_dt_k / 3.0), 0.25 * depth_eff);
+                    if (sig_u > 0.1 || sig_lat > 0.1) {
+                        double h_loc = surf_field ? surf_field->get_height_A(ic.pos) : 0.0;
+                        double new_depth = config.enable_surface_sink
+                            ? sample_absorbing_wall_surviving_depth(x_surf_k, sig_u, 0.5 * a0, std::max(2.0 * depth_eff, x_surf_k + 4.0 * sig_u), rng)
+                            : std::max(0.5 * a0, x_surf_k + sig_u * n01(rng));
+                        double target_u = h_loc + new_depth;
+                        Vector3D np = ic.pos
+                            + u_axis * (target_u - ic.pos.dot(u_axis))
+                            + v_axis * (sig_lat * n01(rng))
+                            + w_axis * (sig_lat * n01(rng));
+                        np = boundary.apply_boundary(np);
+                        double dn = boundary.get_depth_below_surface_A(np);
+                        if (dn < 0.5 * a0) {
+                            np += u_axis * (0.5 * a0 - dn);
+                        }
+                        ic.pos = np;
+                    }
                 }
             }
         }
@@ -1464,9 +1710,6 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
     // Step H-B1: Exact Detailed-Balance Bubble He Thermal Detrapping &
     //            Myers-Trinkaus Trap-Retarded Surface Permeation (Sub-stepped)
     // =========================================================================
-    const double r_he_v = 1.8 * MaterialDatabase::get_nearest_neighbor_A(props); // ~4.23 A in Si
-    const double r_he_he = 2.5 * a0; // Long-range elastic He-He capture radius in metals (Becquart 2006)
-    const double r_he_cap_pad = 0.5 * a0;
 
     std::vector<int32_t> bub_cids;
     double k2_bub_layer = 0.0;
@@ -1573,18 +1816,21 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
     };
     std::vector<HeSink> sinks;
     double k2_sinks = 0.0;
+    double k2_vac_only = 0.0;
 
     for (const auto& [cid, c] : registry.get_all_clusters()) {
         if (c.type != DefectType::VACANCY || c.size <= 0 || c.is_loop || c.is_sft) continue;
         double R_cap = std::max(r_he_v, c.radius + r_he_cap_pad);
         double w = 4.0 * M_PI * R_cap;
         k2_sinks += w / V_kin;
+        k2_vac_only += w / V_kin;
         sinks.push_back(HeSink{HeSinkKind::VAC_CLUSTER, cid, c.centroid, c.centroid.dot(u_axis), R_cap, w});
     }
     for (const auto& d : registry.get_all_defects()) {
         if (!d.active || d.type != DefectType::VACANCY || d.cluster_id >= 0) continue;
         double w = 4.0 * M_PI * r_he_v;
         k2_sinks += w / V_kin;
+        k2_vac_only += w / V_kin;
         sinks.push_back(HeSink{HeSinkKind::VAC_MONOMER, d.id, d.pos, d.pos.dot(u_axis), r_he_v, w});
     }
     if (self_trap_active) {
@@ -1636,12 +1882,11 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
     }
 
     if (D_he > 1e-25 && !mobile_he.empty()) {
-        double L_diff = std::sqrt(2.0 * D_he * delta_t_s);
-        double denom_erfc = std::max(1.0e-12, 2.0 * std::sqrt(D_he * delta_t_s));
-        double p_react_bulk = 1.0 - std::exp(-std::min(60.0, k2_tot * D_he * delta_t_s));
+        const double D_dt_he = D_he * delta_t_s;
+        double L_diff = std::sqrt(2.0 * D_dt_he);
 
         // Channel 1 (High-coexistence discrete pairing): when >= 2 mobile He genuinely coexist in the same depth band
-        // Bounded by physical surface-escape residence time tau_res and thermal dimer survival exp(-Gamma_diss * dt)
+        // Residence time uses harmonic competing-rates mean across step dt, surface escape, and bulk vacancy trapping.
         if (self_trap_active && mobile_he.size() >= 2) {
             constexpr double NU0_DISS_C1 = 1.0e13;
             double arg_d2 = -(he_params.he_eb_he2_eV + he_params.he_em_eV) / (kB * T_K);
@@ -1657,9 +1902,11 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
                         double uj = std::max(0.0, boundary.get_depth_below_surface_A(mobile_he[j].pos));
                         if (std::abs(ui - uj) > 1.5 * DIMER_BIN_WIDTH_A) continue;
                         double u_mid = std::max(a0, 0.5 * (ui + uj));
-                        double tau_res = config.enable_surface_sink
-                            ? std::min(delta_t_s, (u_mid * u_mid) / std::max(1.0e-20, 2.0 * D_he))
-                            : delta_t_s;
+                        double inv_tau = (1.0 / std::max(1.0e-18, delta_t_s)) + (k2_vac_only * D_he);
+                        if (config.enable_surface_sink) {
+                            inv_tau += (2.0 * D_he) / std::max(1.0e-6, u_mid * u_mid);
+                        }
+                        double tau_res = 1.0 / std::max(1.0e-30, inv_tau);
                         double p_pair_disc = (1.0 - std::exp(-std::min(60.0, (8.0 * M_PI * r_he_he * D_he * tau_res) / std::max(100.0, V_bin)))) * dimer_thermal_surv;
                         if (u01(rng) < p_pair_disc) {
                             Vector3D d_ij = boundary.min_image_displacement(mobile_he[i].pos, mobile_he[j].pos);
@@ -1725,15 +1972,20 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
                 }
             }
 
-            // 1. Free-surface 1D Green's-function outgassing (when surface sink enabled)
-            if (config.enable_surface_sink) {
-                double x_surf = std::max(0.0, boundary.get_depth_below_surface_A(he.pos));
-                double p_out = std::exp(-std::min(60.0, x_surf / lambda_he)) * std::erfc(x_surf / denom_erfc);
-                if (u01(rng) < p_out) {
-                    he.active = false;
-                    he_outgassed_surface++;
-                    continue;
-                }
+            // Exact 1D reaction-diffusion 3-branch partition (p_out + p_cap + p_surv == 1)
+            double x_surf = boundary.get_depth_below_surface_A(he.pos);
+            double p_out = 0.0, p_surv = 1.0, p_cap = 0.0;
+            eval_1d_reaction_diffusion_probs(
+                x_surf, k2_tot, D_dt_he, config.enable_surface_sink,
+                p_out, p_surv, p_cap
+            );
+            double u_branch = u01(rng);
+
+            // 1. Free-surface exact inverse-Gaussian outgassing
+            if (u_branch < p_out) {
+                he.active = false;
+                he_outgassed_surface++;
+                continue;
             }
 
             // 1b. Phase M3: Spatial misorientation- & CSL-dependent GB segregation capture
@@ -1742,8 +1994,9 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
                 if (gbq.found && gbq.patch_id != INVALID_PATCH_ID && gbq.patch_id < static_cast<uint32_t>(gb_reg->num_patches())) {
                     const auto& pt = gb_reg->get_patch(gbq.patch_id);
                     double s_ratio = (config.gb_s_hagb_nm2 > 1e-6) ? std::clamp(pt.s_gb_nm2 / config.gb_s_hagb_nm2, 0.0, 1.0) : 1.0;
-                    double p_gb_cap = s_ratio * std::exp(-std::min(60.0, gbq.d_offset_A / lambda_he)) * std::erfc(gbq.d_offset_A / denom_erfc);
-                    if (u01(rng) < p_gb_cap) {
+                    double p_gb_out = 0.0, p_gb_surv = 1.0, p_gb_cap_unused = 0.0;
+                    eval_1d_reaction_diffusion_probs(gbq.d_offset_A, k2_tot, D_dt_he, true, p_gb_out, p_gb_surv, p_gb_cap_unused);
+                    if (u01(rng) < s_ratio * p_gb_out) {
                         gb_reg->absorb_he_to_patch(gbq.patch_id, 1);
                         he_in_gb++;
                         he.active = false;
@@ -1753,7 +2006,7 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
             }
 
             // 2. Bulk trapping by bubbles/voids, isolated vacancies, interstitial He_k clusters, or GBs
-            if (k2_tot > 1e-12 && u01(rng) < p_react_bulk) {
+            if (k2_tot > 1e-12 && u_branch < p_out + p_cap) {
                 // Fallback scalar GB intercept only when gb_reg is absent
                 if (!gb_reg && k2_gb > 0.0 && u01(rng) < (k2_gb / k2_tot)) {
                     he.active = false;
@@ -1825,20 +2078,24 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
                 }
             }
 
-            // 3. Remaining mobile He executes bounded 3D Brownian hop
-            double step_sigma = std::min(L_diff / std::sqrt(3.0), 0.25 * depth_eff);
-            if (step_sigma > 0.1) {
-                Vector3D next_pos = he.pos + Vector3D{n01(rng), n01(rng), n01(rng)} * step_sigma;
+            // 3. p_surv branch: sample conditional surviving depth (> 0, zero secondary outgassing deletion)
+            //    plus bounded lateral (v, w) Brownian hop.
+            double sig_u = std::min(L_diff, 0.25 * depth_eff);
+            double sig_lat = std::min(L_diff / std::sqrt(3.0), 0.25 * depth_eff);
+            if (sig_u > 0.1 || sig_lat > 0.1) {
+                double h_loc = surf_field ? surf_field->get_height_A(he.pos) : 0.0;
+                double new_depth = config.enable_surface_sink
+                    ? sample_absorbing_wall_surviving_depth(x_surf, sig_u, 0.5 * a0, std::max(2.0 * depth_eff, x_surf + 4.0 * sig_u), rng)
+                    : std::max(0.5 * a0, x_surf + sig_u * n01(rng));
+                double target_u = h_loc + new_depth;
+                Vector3D next_pos = he.pos
+                    + u_axis * (target_u - he.pos.dot(u_axis))
+                    + v_axis * (sig_lat * n01(rng))
+                    + w_axis * (sig_lat * n01(rng));
                 next_pos = boundary.apply_boundary(next_pos);
                 double depth_next = boundary.get_depth_below_surface_A(next_pos);
-                if (depth_next < 0.0) {
-                    if (config.enable_surface_sink) {
-                        he.active = false;
-                        he_outgassed_surface++;
-                        continue;
-                    } else {
-                        next_pos += u_axis * (-depth_next + 0.5 * a0);
-                    }
+                if (depth_next < 0.5 * a0) {
+                    next_pos += u_axis * (0.5 * a0 - depth_next);
                 }
                 if (amorph_field && amorph_field->ingest_he_atom(next_pos, 1, config.am_ingest_thresh)) {
                     he.active = false;
@@ -2007,7 +2264,7 @@ void HeliumKineticsManager::export_bubble_table(
         if (c.type != DefectType::VACANCY || c.size <= 0 || c.is_loop || c.is_sft) continue;
         if (c.he_atoms <= 0 && c.size < 4) continue;
         auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
-        double depth_A = boundary.get_depth_below_surface_A(c.centroid);
+        double depth_A = boundary.get_mass_depth_below_surface_A(c.centroid);
         double ratio = static_cast<double>(c.he_atoms) / static_cast<double>(std::max(1, c.size));
         double la = (c.lens_a_A > 1e-6) ? c.lens_a_A : eos.R_A;
         double lc = (c.lens_c_A > 1e-6) ? c.lens_c_A : eos.R_A;

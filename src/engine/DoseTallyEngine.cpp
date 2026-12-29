@@ -160,32 +160,26 @@ SummaryMetrics DoseTallyEngine::compute_summary_metrics(
     m.total_vacancies = registry.count_active_vacancies();
     m.total_interstitials = registry.count_active_interstitials();
     m.net_frenkel_pairs = (m.total_vacancies + m.total_interstitials) / 2;
+    double avg_frenkel_pairs = 0.5 * static_cast<double>(m.total_vacancies + m.total_interstitials);
 
     double rho = props.atomic_density_A3;
     if (rho <= 0.0) rho = 0.0848;
     double total_atoms = rho * control_volume_A3;
     if (total_atoms > 0) {
-        m.atomic_defect_concentration = static_cast<double>(m.net_frenkel_pairs) / total_atoms;
+        m.atomic_defect_concentration = avg_frenkel_pairs / total_atoms;
     }
 
     // Element-specific Frenkel pair resistivity rho_F (uOhm*cm / at%)
     double rho_fp = config.get_effective_rho_fp(props.Z);
     m.delta_rho_uohm_cm = (m.atomic_defect_concentration * 100.0) * rho_fp;
 
-    int clus_v_count = 0;
-    int clus_i_count = 0;
-    for (const auto& [cid, c] : registry.get_all_clusters()) {
-        if (c.size <= 0) continue;
-        if (c.type == DefectType::VACANCY) {
-            m.vac_clusters++;
-            if (c.size > m.max_vac_cluster) m.max_vac_cluster = c.size;
-            clus_v_count += c.size;
-        } else {
-            m.int_clusters++;
-            if (c.size > m.max_int_cluster) m.max_int_cluster = c.size;
-            clus_i_count += c.size;
-        }
-    }
+    const ClusterSummaryStats cs = registry.get_cluster_summary();
+    m.vac_clusters = cs.vac_clusters;
+    m.int_clusters = cs.int_clusters;
+    m.max_vac_cluster = cs.max_vac_cluster;
+    m.max_int_cluster = cs.max_int_cluster;
+    const int clus_v_count = cs.clus_v_count;
+    const int clus_i_count = cs.clus_i_count;
 
     m.frac_vac_clustered = (m.total_vacancies > 0) ? (static_cast<double>(clus_v_count) / m.total_vacancies) : 0.0;
     m.frac_int_clustered = (m.total_interstitials > 0) ? (static_cast<double>(clus_i_count) / m.total_interstitials) : 0.0;

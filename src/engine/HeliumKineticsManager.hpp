@@ -245,7 +245,11 @@ private:
     double running_imp_depth_sum_A{0.0};
     int64_t imp_depth_samples{0};
 
-    std::unordered_map<int32_t, double> bubble_el_vol_A3; // Per-bubble elastic uplift for exact delta writeback
+    struct BubbleElasticEntry {
+        double vol_A3{0.0};
+        Vector3D pos_A{0.0, 0.0, 0.0};
+    };
+    std::unordered_map<int32_t, BubbleElasticEntry> bubble_el_vol_A3; // Per-bubble elastic uplift and last known centroid for exact delta writeback
 
     int64_t total_he_ions{0};
     int64_t he_outgassed_surface{0};
@@ -276,9 +280,8 @@ private:
     void flush_unsettled_pair_slots_to_mobile();
     void sweep_he_above_surface(SurfaceHeightField* surf_field);
     int32_t stochastic_round(double expected);
-    void deposit_bubble_elastic_delta(
-        const Vector3D& pos,
-        double dV_el_A3,
+    void rebuild_bubble_elastic_dome(
+        const PersistentDefectRegistry& registry,
         SurfaceHeightField* surf_field
     );
 };

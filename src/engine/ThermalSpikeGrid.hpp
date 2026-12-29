@@ -73,6 +73,13 @@ public:
 
     std::vector<Subcascade> analyze_subdomains(double shell_energy_cutoff);
 
+    // Effective near-surface thermal-spike characteristic radius R_s [A] (handles low-energy sub-mu cascades)
+    double compute_surface_spike_radius_A(
+        double depth_cutoff_A,
+        double fallback_min_A,
+        const std::function<double(const Vector3D&)>& depth_fn
+    ) const;
+
     void export_cells(int ion_index, const std::string& filename);
 
     const std::unordered_map<GridIndex, double>& get_grid() const { return grid; }

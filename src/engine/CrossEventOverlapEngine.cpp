@@ -124,14 +124,5 @@ double CrossEventOverlapEngine::process_subcascade_overlap(
 int32_t CrossEventOverlapEngine::check_ballistic_trapping(const Vector3D& sia_pos, PersistentDefectRegistry& registry) {
     auto disp_fn = boundary.get_displacement_fn();
     double r_capture = 1.5 * props.a0;
-
-    for (const auto& [cid, c] : registry.get_all_clusters()) {
-        if (c.size <= 0 || c.type != DefectType::INTERSTITIAL) continue;
-        Vector3D disp = disp_fn(c.centroid, sia_pos);
-        double dist = disp.length();
-        if (dist <= c.radius + r_capture) {
-            return cid;
-        }
-    }
-    return -1;
+    return registry.find_trapping_interstitial_cluster(sia_pos, r_capture, disp_fn);
 }

@@ -71,6 +71,24 @@ namespace {
         uint32_t k = idx % 6u;
         return Vector3D{ px[k] * (a0 * inv_sqrt3), py[k] * (a0 * inv_sqrt3), 0.5 * c0 };
     }
+
+    // Overflow- and subnormal-free scaled complementary error function erfcx(z) = exp(z^2)*erfc(z) for z >= 0.
+    // Switches to 9-term asymptotic expansion at z >= 20 (last term ~1.2e-17, well above subnormal cliff).
+    inline double erfcx_safe_tm(double z) {
+        if (z < 0.0) z = 0.0;
+        if (z < 20.0) {
+            return std::exp(z * z) * std::erfc(z);
+        }
+        const double inv_2z2 = 1.0 / (2.0 * z * z);
+        double term = 1.0;
+        double sum = 1.0;
+        for (int k = 1; k <= 8; ++k) {
+            term *= -static_cast<double>(2 * k - 1) * inv_2z2;
+            sum += term;
+        }
+        constexpr double INV_SQRT_PI = 0.56418958354775628695;
+        return (INV_SQRT_PI / z) * sum;
+    }
 }
 
 TemporalEvolutionManager::TemporalEvolutionManager(
@@ -185,36 +203,54 @@ void TemporalEvolutionManager::advance_time(PersistentDefectRegistry& registry, 
     }
 
     // Mullins curvature-driven surface self-diffusion smoothing + Ehrlich-Schwoebel mounding +
-    // Polycrystal GB thermal grooving + Phase 3B Orchard arbitrary-thickness amorphous viscous flow
+    // Polycrystal GB thermal grooving + Phase 3B Orchard Newtonian OR Corotational/Convected Jeffreys viscoelastic flow
     if (surface_field && config.temporal_evolution_mode >= 1) {
-        double am_thick_A = 0.0;
-        double rad_visc_Pa_s = -1.0;
-        if (beam_active && amorph_field && config.am_rad_visc_eta_flux > 0.0) {
-            am_thick_A = amorph_field->compute_mean_amorphous_thickness_A(config.am_ingest_thresh);
-            if (am_thick_A > 1e-6) {
-                double eff_flux = (config.flux_defined && config.flux_ions_cm2_s > 0.0)
-                                ? config.flux_ions_cm2_s
-                                : (1.0 / std::max(1e-30, delta_t * boundary.get_control_area_A2() * 1.0e-16));
-                if (eff_flux > 0.0) {
-                    rad_visc_Pa_s = config.am_rad_visc_eta_flux / eff_flux;
+        if (has_ve_window_params && ve_window_params.model != SurfaceRheologyModel::NEWTONIAN_ORCHARD) {
+            surface_field->apply_viscoelastic_relaxation(
+                delta_t,
+                T_eff,
+                props,
+                get_atomic_volume_A3(),
+                ve_window_params,
+                &last_ve_telemetry,
+                config.surface_diff_q_ratio,
+                config.surface_diff_q_eV,
+                poly_topo,
+                config.surface_gb_groove_slope,
+                config.surface_es_strength,
+                config.surface_es_barrier_eV,
+                config.surface_es_slope_sat
+            );
+        } else {
+            double am_thick_A = 0.0;
+            double rad_visc_Pa_s = -1.0;
+            if (beam_active && amorph_field && config.am_rad_visc_eta_flux > 0.0) {
+                am_thick_A = amorph_field->compute_mean_amorphous_thickness_A(config.am_ingest_thresh);
+                if (am_thick_A > 1e-6) {
+                    double eff_flux = (config.flux_defined && config.flux_ions_cm2_s > 0.0)
+                                    ? config.flux_ions_cm2_s
+                                    : (1.0 / std::max(1e-30, delta_t * boundary.get_control_area_A2() * 1.0e-16));
+                    if (eff_flux > 0.0) {
+                        rad_visc_Pa_s = config.am_rad_visc_eta_flux / eff_flux;
+                    }
                 }
             }
+            surface_field->apply_mullins_relaxation(
+                delta_t,
+                T_eff,
+                props,
+                get_atomic_volume_A3(),
+                config.surface_diff_q_ratio,
+                config.surface_diff_q_eV,
+                poly_topo,
+                config.surface_gb_groove_slope,
+                config.surface_es_strength,
+                config.surface_es_barrier_eV,
+                config.surface_es_slope_sat,
+                am_thick_A,
+                rad_visc_Pa_s
+            );
         }
-        surface_field->apply_mullins_relaxation(
-            delta_t,
-            T_eff,
-            props,
-            get_atomic_volume_A3(),
-            config.surface_diff_q_ratio,
-            config.surface_diff_q_eV,
-            poly_topo,
-            config.surface_gb_groove_slope,
-            config.surface_es_strength,
-            config.surface_es_barrier_eV,
-            config.surface_es_slope_sat,
-            am_thick_A,
-            rad_visc_Pa_s
-        );
     }
 }
 
@@ -1147,9 +1183,26 @@ double TemporalEvolutionManager::eval_surface_escape_probability(
 ) const {
     if (depth_A <= 0.0) return 1.0;
     if (diff_length_A <= 1e-12 || lambda_sink_A <= 1e-12) return 0.0;
-    double spatial_atten = std::exp(-depth_A / lambda_sink_A);
-    double transient_reach = std::erfc(depth_A / (2.0 * diff_length_A));
-    return std::clamp(spatial_atten * transient_reach, 0.0, 1.0);
+    // Exact 1D reaction-diffusion inverse-Gaussian surface escape CDF over [0, dt]
+    // Note: diff_length_A = sqrt(2 * D * dt), so sqrt(D * dt) = diff_length_A / sqrt(2).
+    const double s_Ddt = diff_length_A * 0.70710678118654752440;
+    const double a = depth_A / (2.0 * s_Ddt);
+    if (lambda_sink_A >= 1.0e12) {
+        return std::clamp(std::erfc(a), 0.0, 1.0);
+    }
+    const double b = s_Ddt / lambda_sink_A;
+    const double two_ab = depth_A / lambda_sink_A;
+    const double a2_b2 = a * a + b * b;
+    const double exp_ab2 = (a2_b2 < 700.0) ? std::exp(-a2_b2) : 0.0;
+    const double term2 = exp_ab2 * erfcx_safe_tm(a + b);
+    double term1 = 0.0;
+    if (a >= b) {
+        term1 = exp_ab2 * erfcx_safe_tm(a - b);
+    } else {
+        const double exp_2ab = (two_ab < 700.0) ? std::exp(-two_ab) : 0.0;
+        term1 = 2.0 * exp_2ab - exp_ab2 * erfcx_safe_tm(b - a);
+    }
+    return std::clamp(0.5 * (term1 + term2), 0.0, 1.0);
 }
 
 bool TemporalEvolutionManager::has_unobstructed_surface_path(
@@ -1440,19 +1493,9 @@ void TemporalEvolutionManager::run_stage2_sia_sweep(PersistentDefectRegistry& re
         k_sink_I_sq += k_GB_sq;
     }
 
-    // Collect isolated free SIAs and Vacancies
-    std::vector<int32_t> isolated_sias;
-    std::vector<int32_t> isolated_vs;
-    for (const auto& d : registry.get_all_defects()) {
-        if (!d.active) continue;
-        if (d.cluster_id < 0) {
-            if (d.type == DefectType::INTERSTITIAL) {
-                isolated_sias.push_back(d.id);
-            } else if (d.type == DefectType::VACANCY) {
-                isolated_vs.push_back(d.id);
-            }
-        }
-    }
+    // Collect isolated free SIAs and Vacancies directly from O(1) compact monomer lists
+    std::vector<int32_t> isolated_sias = registry.get_isolated_interstitial_ids();
+    std::vector<int32_t> isolated_vs = registry.get_isolated_vacancy_ids();
 
     auto disp_fn = boundary.get_displacement_fn();
     auto bc_fn = [&](const Vector3D& pos) { return boundary.apply_boundary(pos); };
@@ -1949,6 +1992,8 @@ void TemporalEvolutionManager::run_thermal_equilibrium_sia_climb(PersistentDefec
     // When surviving bulk voids or free vacancies already maintain C_V_post >= C_V^eq(T),
     // Fick's law drives vacancies OUTWARD to the surface/GB rather than inward into bulk SIA loops,
     // preventing phantom surface vacancy pumping during the 0.50-0.60 Tm swelling window.
+    if (registry.get_cluster_summary().int_clusters == 0) return;
+
     double k_all_sinks_sq = Z_V * 1.0e-6;
     double sum_emit_post = 0.0;
     std::vector<int32_t> sia_cids;
@@ -1972,13 +2017,8 @@ void TemporalEvolutionManager::run_thermal_equilibrium_sia_climb(PersistentDefec
     }
     if (sia_cids.empty()) return;
 
-    int iso_v_post = 0;
-    int iso_i_post = 0;
-    for (const auto& d : registry.get_all_defects()) {
-        if (!d.active || d.cluster_id >= 0) continue;
-        if (d.type == DefectType::VACANCY) iso_v_post++;
-        else iso_i_post++;
-    }
+    const int iso_v_post = registry.get_isolated_vacancy_count();
+    const int iso_i_post = registry.get_isolated_interstitial_count();
     double r_iv_eff = config.get_effective_iv_recomb_radius_A(props);
     double k_iv_post = 4.0 * M_PI * r_iv_eff * static_cast<double>(iso_i_post) / control_vol;
     double k_iv_v_post = 4.0 * M_PI * r_iv_eff * static_cast<double>(iso_v_post) / control_vol;
@@ -2135,6 +2175,12 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
 
     double DV = get_D_vacancy();
     if (DV <= 1.0e-30 || delta_t <= 0.0) return;
+    if (registry.count_active_vacancies() <= 0) {
+        if (do_emission) {
+            run_thermal_equilibrium_sia_climb(registry, delta_t);
+        }
+        return;
+    }
 
     double v_diff_length = std::sqrt(2.0 * DV * delta_t);
     double control_vol = resolve_control_volume_A3(registry);
@@ -2150,7 +2196,7 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
     //    and integrate net flux K_net = max(0, K_emit(S_j) - K_abs(R_j, C_V_bar))
     //    so supercritical swelling-peak voids (0.45-0.55 Tm) survive & grow!
     // =========================================================================
-    if (do_emission) {
+    if (do_emission && registry.get_cluster_summary().vac_clusters > 0) {
         double k_loop_pre = 0.0;
         double k_void_pre = 0.0;
         double sum_emit_capped = 0.0;
@@ -2175,13 +2221,8 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
         }
 
         if (!vac_cluster_cids.empty()) {
-            int iso_v_pre = 0;
-            int iso_i_pre = 0;
-            for (const auto& d : registry.get_all_defects()) {
-                if (!d.active || d.cluster_id >= 0) continue;
-                if (d.type == DefectType::VACANCY) iso_v_pre++;
-                else iso_i_pre++;
-            }
+            const int iso_v_pre = registry.get_isolated_vacancy_count();
+            const int iso_i_pre = registry.get_isolated_interstitial_count();
 
             double k_iv_pre = 4.0 * M_PI * r_iv_eff * static_cast<double>(iso_i_pre) / control_vol;
             double k_surf_pre = 0.0;
@@ -2289,6 +2330,8 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
     //    - Ostwald ripening & climb of surviving 3D voids (S_V > 6), V-loops & SFTs
     //    - Polycrystal long-range V -> GB Green's-function absorption (DZ)
     // =========================================================================
+    std::vector<int32_t> isolated_vs;
+    if (registry.get_isolated_vacancy_count() > 0) {
     double sum_loop_sinks_v = 0.0;
     double sum_void_sinks_v = 0.0;
     std::vector<int32_t> sia_loop_cids;
@@ -2311,16 +2354,8 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
         }
     }
 
-    std::vector<int32_t> isolated_vs;
-    int isolated_sia_count = 0;
-    for (const auto& d : registry.get_all_defects()) {
-        if (!d.active || d.cluster_id >= 0) continue;
-        if (d.type == DefectType::VACANCY) {
-            isolated_vs.push_back(d.id);
-        } else {
-            isolated_sia_count++;
-        }
-    }
+    isolated_vs = registry.get_isolated_vacancy_ids();
+    const int isolated_sia_count = registry.get_isolated_interstitial_count();
 
     if (!isolated_vs.empty()) {
         double r_IV = r_iv_eff;
@@ -2562,6 +2597,8 @@ void TemporalEvolutionManager::run_vacancy_diffusion_step(
             }
         }
     }
+
+    } // end if (isolated_vacancy_count > 0)
 
     // =========================================================================
     // 4. Stage 3D: Thermal-Equilibrium Vacancy C_V^eq(T) Self-Diffusion Climb
