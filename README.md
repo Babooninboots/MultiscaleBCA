@@ -101,6 +101,7 @@ python tests/test_cumulative_physics.py
 - **[Validation Evidence Catalog](Validation/EVIDENCE_CATALOG.md):** 13 benchmark & ablation suites, 17 Markdown reports, CSV matrices, and 300-DPI validation figures (`Validation/`).
 - **[Element Properties Library](SUPPORT/data_tables/element_properties_library.md):** 92-element parameter table (backed by [src/core/elements_database.json](src/core/elements_database.json)).
 - **Archived Releases (Zenodo):**
+  - **All Versions (Concept DOI):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303711.svg)](https://doi.org/10.5281/zenodo.25303711) (`doi: 10.5281/zenodo.25303711`, always resolves to the latest release)
   - **v1.1.0** (Two-Window Viscoelastic Surface Rheology & Open Benchmark Data): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25739823.svg)](https://doi.org/10.5281/zenodo.25739823) (`doi: 10.5281/zenodo.25739823`)
   - **v1.0.0** (Core MultiscaleBCA Release & Methodological Review, [arXiv:2612.27811](https://arxiv.org/abs/2612.27811)): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303712.svg)](https://doi.org/10.5281/zenodo.25303712) (`doi: 10.5281/zenodo.25303712`)
 - **Citation Metadata:** See [CITATION.cff](CITATION.cff).

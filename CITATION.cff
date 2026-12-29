@@ -10,8 +10,8 @@ identifiers:
     value: 10.5281/zenodo.25739823
     description: "MultiscaleBCA v1.1.0 archived release and viscoelastic benchmark data on Zenodo"
   - type: doi
-    value: 10.5281/zenodo.25303712
-    description: "MultiscaleBCA v1.0.0 archived release and validation data on Zenodo"
+    value: 10.5281/zenodo.25303711
+    description: "Concept DOI representing all versions of MultiscaleBCA on Zenodo"
 url: "https://github.com/Babooninboots/MultiscaleBCA"
 repository-code: "https://github.com/Babooninboots/MultiscaleBCA"
 license: Apache-2.0
