@@ -2,16 +2,16 @@ cff-version: 1.2.0
 message: "If you use this software in your research, please cite both the software release and the accompanying methodological tutorial review."
 type: software
 title: "MultiscaleBCA: Multiscale Binary Collision Approximation Simulator for Radiation Damage and Surface Evolution"
-version: 1.1.0
-date-released: 2026-12-29
-doi: 10.5281/zenodo.25739823
+version: 1.1.1
+date-released: 2026-12-30
+doi: 10.5281/zenodo.25303711
 identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25303711
+    description: "Concept DOI representing all versions of MultiscaleBCA on Zenodo (always resolves to the latest release)"
   - type: doi
     value: 10.5281/zenodo.25739823
     description: "MultiscaleBCA v1.1.0 archived release and viscoelastic benchmark data on Zenodo"
-  - type: doi
-    value: 10.5281/zenodo.25303711
-    description: "Concept DOI representing all versions of MultiscaleBCA on Zenodo"
 url: "https://github.com/Babooninboots/MultiscaleBCA"
 repository-code: "https://github.com/Babooninboots/MultiscaleBCA"
 license: Apache-2.0

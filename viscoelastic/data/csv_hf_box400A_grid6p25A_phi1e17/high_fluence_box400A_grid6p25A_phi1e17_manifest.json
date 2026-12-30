@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T22:34:20.516416",
+  "created_at": "2026-12-30T00:40:13.426284",
   "tag": "box400A_grid6p25A_phi1e17",
-  "git_commit": "unknown",
+  "git_commit": "814c4a1",
   "seeds": [
     2026
   ],
@@ -19,6 +19,6 @@
   "workers": 3,
   "total_runs": 3,
   "host_cons_pass_total": 3,
-  "max_surf_vol_err_A3": 6.28307e-05,
-  "elapsed_s": 1.13
+  "max_surf_vol_err_A3": 6.21304e-05,
+  "elapsed_s": 1.05
 }

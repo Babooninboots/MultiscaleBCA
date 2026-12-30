@@ -84,10 +84,11 @@ public:
         int m_he,
         double T_K,
         double omega_A3,
-        double he_esol_eV = 1.20,
-        double he_em_eV = 0.62,
-        double he_d0_A2_s = 1.1e13,
-        double he_curv_eV = 0.30
+        double he_esol_eV = 0.48,
+        double he_em_eV = 1.26,
+        double he_d0_A2_s = 1.1e15,
+        double he_curv_eV = 0.0,
+        double he_s0_ostwald = 2.0e-4
     );
 
     static double get_D_he_A2_s(double T_K, const HeliumMaterialParams& hp);

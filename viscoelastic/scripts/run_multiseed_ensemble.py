@@ -154,13 +154,13 @@ def build_cumulative_jobs_for_seed(exe: Path, raw_seed_dir: Path, seed: int) -> 
                     "visc_beta": 0.10, "spike_envelope": "exp", "spike_substeps": 16, "seed": seed,
                 })
 
-    # Suite 3B: High-Fluence Steep-Ripple Benchmark (3 cells)
+    # Suite 3B: High-Fluence Steep-Ripple Benchmark (3 cells, N=4096 -> Phi=1.00e16 cm^-2)
     for rheo in ("newtonian", "corotational_jeffreys", "convected_jeffreys"):
         tag = f"suite3b_2keV_Ar_Si_65deg_{rheo}"
         jobs.append({
             "suite": "suite3b_high_fluence_afm", "tag": tag, "exe": str(exe), "work_dir": str(raw_seed_dir / tag),
             "ion": "Ar", "target": "Si", "energy_kev": 2.0, "angle_deg": 65.0,
-            "num_ions": 600, "flux": 1.0e15, "box_A": 64.0, "temp_K": 300.0,
+            "num_ions": 4096, "flux": 1.0e15, "box_A": 64.0, "temp_K": 300.0,
             "coupled": True, "mode": rheo, "rheology": rheo, "de_target": 25.0,
             "visc_beta": 0.10, "spike_envelope": "exp", "spike_substeps": 20, "seed": seed,
         })
@@ -526,30 +526,30 @@ def generate_ensemble_figures(
         ax_c.legend(loc="upper left", fontsize=6.4, framealpha=0.93, borderpad=0.30, labelspacing=0.26)
 
         # Inset in bottom-right empty area (x=1.06-2.07 keV, y=0.09-0.45): spurious Win I stress spike on burst
-        rh_full_p = OUT_ROOT / "raw_runs_fig1d2_ablation" / "seed_8087" / "fig1d2_full_ungated_He_Cu_1.5keV" / "cumulative_surface_rheology.txt"
-        rh_g2_p   = OUT_ROOT / "raw_runs_fig1d2_ablation" / "seed_8087" / "fig1d2_phase_gated_visc_He_Cu_1.5keV" / "cumulative_surface_rheology.txt"
+        rh_full_p = OUT_ROOT / "raw_runs_fig1d2_ablation" / "seed_7079" / "fig1d2_full_ungated_He_Cu_0.5keV" / "cumulative_surface_rheology.txt"
+        rh_g2_p   = OUT_ROOT / "raw_runs_fig1d2_ablation" / "seed_7079" / "fig1d2_phase_gated_visc_He_Cu_0.5keV" / "cumulative_surface_rheology.txt"
         if rh_full_p.exists() and rh_g2_p.exists():
             rf_rows = [ln.split() for ln in rh_full_p.read_text(errors="replace").splitlines()[1:] if ln.strip()]
             rg_rows = [ln.split() for ln in rh_g2_p.read_text(errors="replace").splitlines()[1:] if ln.strip()]
-            ions_w = np.array([int(r[0]) for r in rf_rows[283:300]])
-            tau_fl = np.array([float(r[12]) for r in rf_rows[283:300]])
-            tau_g2 = np.array([float(r[12]) for r in rg_rows[283:300]])
+            ions_w = np.array([int(r[0]) for r in rf_rows[270:291]])
+            tau_fl = np.array([float(r[12]) for r in rf_rows[270:291]])
+            tau_g2 = np.array([float(r[12]) for r in rg_rows[270:291]])
 
             ax_in = ax_c.inset_axes([0.50, 0.11, 0.475, 0.285])
             ax_in.set_facecolor("white")
             ax_in.patch.set_alpha(0.96)
-            ax_in.axvline(289, color="#666666", ls=":", lw=1.0)
-            ax_in.plot(ions_w, tau_fl, color="#d62728", lw=1.5, marker=".", ms=3.4, label="Full Ungated")
+            ax_in.axvline(275, color="#666666", ls=":", lw=1.0)
+            ax_in.plot(ions_w, tau_fl, color="#d62728", lw=1.5, marker=".", ms=3.2, label="Full Ungated")
             ax_in.plot(ions_w, tau_g2, color="#2ca02c", ls="--", lw=1.6, label=r"G2 ($\tau_{\mathrm{rms}}\equiv 0$)")
-            ax_in.text(288.55, 1.38, "Burst\n(Ion 289)", ha="right", va="center", fontsize=6.1, color="#444444")
-            ax_in.text(290.15, 1.88, "1.72 GPa\n(Ion 290)", ha="center", va="bottom", fontsize=6.0, color="#b91c1c", fontweight="bold")
-            ax_in.set_title("1.5 keV Cu: Spurious Win I Stress", fontsize=7.0, pad=2.5)
+            ax_in.text(274.6, 1.80, "Burst\n(Ion 275)", ha="right", va="center", fontsize=6.0, color="#444444")
+            ax_in.text(278.0, 2.74, "2.58 GPa\n(Ion 278)", ha="center", va="bottom", fontsize=6.0, color="#b91c1c", fontweight="bold")
+            ax_in.set_title("0.5 keV Cu: Spurious Win I Stress", fontsize=7.0, pad=2.5)
             ax_in.set_xlabel("Ion #", fontsize=6.8, labelpad=1.0)
             ax_in.set_ylabel(r"$\tau_{\mathrm{rms}}$ (GPa)", fontsize=6.8, labelpad=1.5)
-            ax_in.set_xlim(284, 300.8)
-            ax_in.set_ylim(-0.18, 2.52)
-            ax_in.set_xticks([285, 290, 295, 300])
-            ax_in.set_yticks([0.0, 1.0, 2.0])
+            ax_in.set_xlim(270.5, 291.5)
+            ax_in.set_ylim(-0.22, 3.65)
+            ax_in.set_xticks([272, 276, 280, 284, 288])
+            ax_in.set_yticks([0.0, 1.0, 2.0, 3.0])
             ax_in.tick_params(labelsize=6.4, length=2.4, pad=1.6)
             ax_in.grid(True, alpha=0.22, lw=0.5)
             ax_in.legend(loc="upper right", fontsize=5.8, framealpha=0.92, handlelength=1.4, borderpad=0.28, labelspacing=0.25)
@@ -657,9 +657,9 @@ def generate_ensemble_figures(
     save_fig_dual(fig, fig_dir, "Fig2_Deborah_Phase_Diagram_2D")
 
     # ------------------------------------------------------------------
-    # Fig 3: Constitutive Divergence (1x2: Rq & Peak Stress with OB tail)
+    # Fig 3: Constitutive Equivalence (De=10) & Symmetry-Breaking Boxplot Inset (1x2)
     # ------------------------------------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.85), dpi=300)
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.75), dpi=300)
     sub_1k = [r for r in const_rows if abs(float(r["energy_kev"]) - 1.0) < 1e-6 and r["suite"] == "suite3a_angle_sweep"]
     sub_2k = [r for r in const_rows if abs(float(r["energy_kev"]) - 2.0) < 1e-6 and r["suite"] == "suite3a_angle_sweep"]
 
@@ -690,56 +690,105 @@ def generate_ensemble_figures(
                 ym = np.array([max(1e-5, float(r["tau_rms_peak_GPa_median"])) for r in s2])
                 y_lo = np.maximum(0.0, ym - np.array([max(1e-5, float(r["tau_rms_peak_GPa_q25"])) for r in s2]))
                 y_hi = np.maximum(0.0, np.array([max(1e-5, float(r["tau_rms_peak_GPa_q75"])) for r in s2]) - ym)
+                x_jit = xs2 - 0.6 if model == "corotational_jeffreys" else xs2 + 0.6
                 axes[1].errorbar(
-                    xs2, ym, yerr=[y_lo, y_hi], color=col, marker=mk, ms=5.8, lw=2.0, capsize=3.2,
-                    label=f"{lbl} (De=10, N=400; med., IQR)",
+                    x_jit, ym, yerr=[y_lo, y_hi], color=col, marker=mk, ms=6.0, lw=2.1, capsize=3.2,
+                    label=f"{lbl} ($De=10, N=400$; med., IQR)",
                 )
 
-    # High-fluence Suite 3B (65 deg, De=25, N=600): plot median + individual seed dots
-    sub_3b = [r for r in const_rows if r["suite"] == "suite3b_high_fluence_afm"]
-    ob_x_off = 66.5
-    for idx_m, (model, lbl, col, mk) in enumerate(model_styles):
-        if model == "newtonian":
-            continue
-        s3b = [r for r in sub_3b if r["rheology"] == model]
-        raw3b = [r for r in all_cumul_rows if r["suite"] == "suite3b_high_fluence_afm" and r["rheology"] == model]
-        if s3b and raw3b:
-            r3 = s3b[0]
-            x_off = 63.5 if model == "corotational_jeffreys" else ob_x_off
-            taus = [max(1e-5, float(x["tau_rms_peak_GPa"])) for x in raw3b]
-            axes[1].scatter([x_off] * len(taus), taus, color=col, alpha=0.40, s=24, zorder=4)
-            axes[1].scatter(
-                [x_off], [max(1e-5, float(r3["tau_rms_peak_GPa_median"]))],
-                color=col, marker="*", s=180, zorder=6, edgecolors="black", linewidths=0.7,
-                label=f"{lbl} (De=25, N=600; 10-seed med.)",
-            )
-
-    axes[0].set_title(r"(a) Oblique Roughening $R_q(\theta)$ ($De=10$, $N=400$, $\mathrm{mean \pm 1\,SD}$)", fontsize=11.2, pad=8)
-    axes[0].set_xlabel("Incidence Angle (deg)", fontsize=11.0)
-    axes[0].set_ylabel(r"RMS Roughness $R_q$ ($\mathrm{\AA}$)", fontsize=11.0)
-    axes[0].tick_params(axis="both", labelsize=10.0)
-    axes[0].legend(fontsize=8.2, loc="upper left", framealpha=0.92, handlelength=2.2)
+    axes[0].set_title(r"(a) Oblique Roughening $R_q(\theta)$ ($De=10, N=400$, mean $\pm$ 1 SD)", fontsize=10.8, pad=8)
+    axes[0].set_xlabel("Incidence Angle (deg)", fontsize=10.8)
+    axes[0].set_ylabel(r"RMS Roughness $R_q$ ($\mathrm{\AA}$)", fontsize=10.8)
+    axes[0].tick_params(axis="both", labelsize=9.8)
+    axes[0].legend(fontsize=8.0, loc="upper left", framealpha=0.92, handlelength=2.2)
 
     axes[1].set_yscale("log")
-    axes[1].set_ylim(8e-3, 1.45)
-    axes[1].annotate(
-        "OB high-$Wi$ tail\n(3/10 seeds: 0.55–0.72 GPa)",
-        xy=(ob_x_off - 0.4, 0.62),
-        xytext=(34.0, 0.52),
-        fontsize=8.6,
-        color="#a51d1d",
-        fontweight="semibold",
-        bbox=dict(boxstyle="round,pad=0.28", facecolor="#fff5f5", edgecolor="#d62728", lw=0.9, alpha=0.94),
-        arrowprops=dict(arrowstyle="->", color="#d62728", lw=1.3, connectionstyle="arc3,rad=-0.12"),
-        zorder=8,
-    )
-    axes[1].set_title(r"(b) Peak Stress $\tau_{\mathrm{rms}}(\theta)$ (2 keV, med./IQR & $De=25$ seeds)", fontsize=11.2, pad=8)
-    axes[1].set_xlabel("Incidence Angle (deg)", fontsize=11.0)
-    axes[1].set_ylabel(r"Peak $\tau_{\mathrm{rms}}$ (GPa)", fontsize=11.0)
-    axes[1].tick_params(axis="both", labelsize=10.0)
-    axes[1].legend(fontsize=7.8, loc="lower right", framealpha=0.92, handlelength=2.0)
+    axes[1].set_ylim(8e-3, 0.75)
+    axes[1].set_title(r"(b) Low-$Wi$ Stress $\tau_{\mathrm{rms}}(\theta)$ (2 keV) & $\Phi=10^{16}\;\mathrm{cm}^{-2}$ Symmetry Inset", fontsize=10.4, pad=8)
+    axes[1].set_xlabel("Incidence Angle (deg)", fontsize=10.8)
+    axes[1].set_ylabel(r"Peak $\tau_{\mathrm{rms}}$ (GPa, median & IQR)", fontsize=10.8)
+    axes[1].tick_params(axis="both", labelsize=9.8)
+    axes[1].legend(fontsize=8.0, loc="lower right", framealpha=0.92, handlelength=2.0)
 
-    fig.tight_layout()
+    # Upper-left inset in Panel (b): 10-seed Suite 3B (N=4096, Phi=1.00e16 cm^-2, De=25) min |N2|/N1 boxplot + points
+    sym_csv = OUT_ROOT / "csv_ensemble" / "suite3b_4096_symmetry.csv"
+    if sym_csv.exists():
+        sym_rows = list(csv.DictReader(sym_csv.open("r", encoding="utf-8", newline="")))
+        cj_sub = [r for r in sym_rows if r["rheology"] == "corotational_jeffreys"]
+        ob_sub = [r for r in sym_rows if r["rheology"] == "convected_jeffreys"]
+        cj_vals = np.array([float(r["min_n2_over_n1"]) for r in cj_sub], dtype=float)
+        ob_vals = np.array([float(r["min_n2_over_n1"]) for r in ob_sub], dtype=float)
+        cj_trips = sum(int(r["total_div_trips"]) for r in cj_sub)
+        ob_trips = sum(int(r["total_div_trips"]) for r in ob_sub)
+
+        ax_in = axes[1].inset_axes([0.11, 0.52, 0.48, 0.42])
+        ax_in.set_facecolor("white")
+        ax_in.patch.set_alpha(0.96)
+        ax_in.axhline(0.5, color="#555555", ls=":", lw=1.0, alpha=0.85)
+
+        bp = ax_in.boxplot(
+            [cj_vals, ob_vals],
+            positions=[0.0, 1.0],
+            widths=0.38,
+            whis=(0, 100),
+            patch_artist=True,
+            showfliers=False,
+            showmeans=True,
+            medianprops=dict(color="black", lw=1.7),
+            meanprops=dict(marker="D", markerfacecolor="white", markeredgecolor="black", markersize=4.6, markeredgewidth=1.0, zorder=8),
+            whiskerprops=dict(color="#444444", lw=1.1),
+            capprops=dict(color="#444444", lw=1.1),
+        )
+        for patch, fc, ec in zip(bp["boxes"], ["#d4f0d4", "#fbd5d5"], ["#2ca02c", "#d62728"]):
+            patch.set_facecolor(fc)
+            patch.set_edgecolor(ec)
+            patch.set_linewidth(1.3)
+            patch.set_alpha(0.85)
+
+        jitter = np.linspace(-0.11, 0.11, len(cj_vals))
+        ax_in.scatter(
+            0.0 + jitter, np.sort(cj_vals),
+            color="#2ca02c", marker="^", s=24, alpha=0.88, edgecolors="white", linewidths=0.35, zorder=5,
+        )
+        ax_in.scatter(
+            1.0 + jitter, np.sort(ob_vals),
+            color="#d62728", marker="s", s=22, alpha=0.88, edgecolors="white", linewidths=0.35, zorder=5,
+        )
+
+        ax_in.text(
+            0.0, 0.435,
+            f"Mean: $0.500 \\pm 0.000$\n({cj_trips}/10 trips)",
+            ha="center", va="top", fontsize=6.4, color="#1b6e1b", fontweight="semibold",
+            bbox=dict(boxstyle="round,pad=0.20", facecolor="#f2fbf2", edgecolor="#2ca02c", lw=0.7, alpha=0.94),
+            zorder=7,
+        )
+        ax_in.text(
+            1.0, 0.150,
+            f"Mean: ${ob_vals.mean():.3f} \\pm {ob_vals.std(ddof=1):.3f}$\n({ob_trips}/10 trips)",
+            ha="center", va="top", fontsize=6.4, color="#9e1b1b", fontweight="semibold",
+            bbox=dict(boxstyle="round,pad=0.20", facecolor="#fff5f5", edgecolor="#d62728", lw=0.7, alpha=0.94),
+            zorder=7,
+        )
+        # Compact boxplot anatomy key in the empty lower-left space below CJ
+        ax_in.text(
+            -0.48, 0.045,
+            "Box: IQR (Q1–Q3)\nBar: Median | $\\diamond$: Mean\nWhiskers: Min–Max\nMarkers: 10 seeds",
+            ha="left", va="bottom", fontsize=5.9, color="#333333", linespacing=1.22,
+            bbox=dict(boxstyle="round,pad=0.22", facecolor="#fafafa", edgecolor="#bbbbbb", lw=0.65, alpha=0.94),
+            zorder=7,
+        )
+
+        ax_in.set_xticks([0.0, 1.0])
+        ax_in.set_xticklabels(["Corot. Jeffreys", "Oldroyd-B"], fontsize=7.6)
+        ax_in.set_xlim(-0.55, 1.55)
+        ax_in.set_ylim(0.02, 0.555)
+        ax_in.set_yticks([0.1, 0.2, 0.3, 0.4, 0.5])
+        ax_in.set_ylabel(r"Min $|N_2|/N_1$", fontsize=7.8, labelpad=2.0)
+        ax_in.set_title(r"$\Phi=10^{16}\;\mathrm{cm}^{-2}$ ($65^\circ, De=25, N=4096$)", fontsize=7.6, pad=3.0)
+        ax_in.tick_params(axis="both", labelsize=7.3, length=2.5, pad=1.8)
+        ax_in.grid(True, axis="y", alpha=0.25, lw=0.5)
+
+    fig.tight_layout(w_pad=2.0)
     save_fig_dual(fig, fig_dir, "Fig3_Constitutive_Divergence_CJ_vs_OB")
 
     # ------------------------------------------------------------------
@@ -781,9 +830,9 @@ def generate_ensemble_figures(
     axes[1].bar(x - w/2, rqs_newt, yerr=rqs_newt_sd, capsize=3.0, width=w, color="#1f77b4", label=r"$R_q$ Phase-Gated Newt. ($\mathrm{\AA}$)")
     axes[1].bar(x + w/2, rqs_cj, yerr=rqs_cj_sd, capsize=3.0, width=w, color="#d62728", label=r"$R_q$ Phase-Gated CJ, G2 ($\mathrm{\AA}$)")
     axes[1].axvline(1.5, color="#666666", ls="--", lw=1.0, alpha=0.8)
-    axes[1].text(0.5, 0.145, "Covalent Si\n(VE active)", ha="center", va="top", fontsize=8.0, color="#333333")
-    axes[1].text(3.0, 0.145, "Crystalline metals\n(VE gated off, $\\tau_{\\mathrm{rms}} \\equiv 0$)", ha="center", va="top", fontsize=8.0, color="#333333")
-    axes[1].set_ylim(0.0, 0.172)
+    axes[1].text(0.5, 0.148, "Covalent Si\n(VE active)", ha="center", va="top", fontsize=8.0, color="#333333")
+    axes[1].text(3.35, 0.194, "Crystalline metals\n(VE gated off, $\\tau_{\\mathrm{rms}} \\equiv 0$)", ha="center", va="top", fontsize=8.0, color="#333333")
+    axes[1].set_ylim(0.0, 0.205)
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(labels_sys, fontsize=10.0)
     axes[1].set_ylabel(r"RMS Roughness $R_q$ ($\mathrm{\AA}$)", fontsize=10.5)

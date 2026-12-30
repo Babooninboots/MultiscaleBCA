@@ -12,12 +12,12 @@ This directory contains the benchmark scripts, aggregated multi-seed datasets, r
 viscoelastic/
 ├── scripts/
 │   ├── run_publication_matrix.py          # Single-seed baseline sweep (Suite 1A/1B, 2A/2B, 3A/3B/3C)
-│   ├── run_multiseed_ensemble.py          # 10-seed UQ ensemble (1,400 cumulative + 280 single-event runs; Figs. 1–4)
-│   ├── run_fig1d2_ablation.py             # 4-target phase-gating ablation (G1/G2/Full Ungated; Fig. 1c & Fig. S1)
+│   ├── run_multiseed_ensemble.py          # 10-seed UQ ensemble (1,400 cumulative + 280 single-event + 30 Suite 3B N=4,096 runs; Figs. 1–4)
+│   ├── run_fig1d2_ablation.py             # 4-target phase-gating ablation (G1/G2/Full Ungated, 720 runs; Fig. 1c & Fig. S1)
 │   ├── run_high_fluence_1e17.py           # 5-seed 6.4x6.4 nm^2 high-fluence benchmark to 1e17 cm^-2 (Fig. 5)
 │   └── run_high_fluence_configurable.py   # 40x40 nm^2 meso-scale 32x32 & 64x64 grid-convergence runs (Fig. 6 & Fig. S2)
 ├── data/
-│   ├── csv_ensemble/                      # 10-seed aggregated & per-seed CSVs for Suites 1A–3C and Fig. S1 ablation
+│   ├── csv_ensemble/                      # 10-seed aggregated & per-seed CSVs for Suites 1A–3C, Suite 3B (N=4,096), and Fig. S1 ablation
 │   ├── csv_high_fluence/                  # 5-seed 6.4x6.4 nm^2 (1e17 cm^-2) summary, stats, and trajectory CSVs
 │   ├── csv_hf_box400A_grid6p25A_phi1e17/  # 40x40 nm^2 refined 64x64 (Delta=6.25 A) summary & trajectory CSVs
 │   ├── csv_hf_box400A_grid12p5A_phi1e17/  # 40x40 nm^2 coarse 32x32 (Delta=12.5 A) summary & trajectory CSVs

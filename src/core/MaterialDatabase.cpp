@@ -1179,6 +1179,27 @@ double MaterialDatabase::get_effective_length_scale_A(const MaterialProperties& 
 double MaterialDatabase::get_shear_modulus_eV_A3(const MaterialProperties& props) {
     if (props.Z == 14) return 0.424; // Si isotropic Voigt-Reuss-Hill mu ~ 68 GPa
     if (props.Z == 32) return 0.350; // Ge ~ 56 GPa
+    // Exact Voigt-Reuss-Hill (VRH) isotropic shear modulus from single-crystal C_ij for benchmarked metals
+    if (props.Z == 74 || props.Z == 26 || props.Z == 29 || props.Z == 28 || props.Z == 22) {
+        const ElasticConstantsGPa ec = get_elastic_constants_GPa(props.Z);
+        double mu_vrh_gpa = ec.mu_easy_slip_GPa;
+        if (props.Z == 22) {
+            // Hexagonal (HCP) Voigt-Reuss-Hill shear modulus (Simmons & Wang)
+            const double M = ec.C11 + ec.C12 + 2.0 * ec.C33 - 4.0 * ec.C13;
+            const double C2 = (ec.C11 + ec.C12) * ec.C33 - 2.0 * ec.C13 * ec.C13;
+            const double B_v = (2.0 * (ec.C11 + ec.C12) + 4.0 * ec.C13 + ec.C33) / 9.0;
+            const double mu_v = (M + 12.0 * ec.C44 + 12.0 * ec.C66) / 30.0;
+            const double mu_r = (2.5 * C2 * ec.C44 * ec.C66) / (3.0 * B_v * ec.C44 * ec.C66 + C2 * (ec.C44 + ec.C66));
+            mu_vrh_gpa = 0.5 * (mu_v + mu_r); // ~43.4 GPa for Ti
+        } else {
+            // Cubic Voigt-Reuss-Hill shear modulus (W: 160.8, Fe: 81.4, Cu: 47.3, Ni: 86.6 GPa)
+            const double dC = ec.C11 - ec.C12;
+            const double mu_v = (dC + 3.0 * ec.C44) / 5.0;
+            const double mu_r = (5.0 * dC * ec.C44) / (4.0 * ec.C44 + 3.0 * dC);
+            mu_vrh_gpa = 0.5 * (mu_v + mu_r);
+        }
+        return mu_vrh_gpa / 160.2176634;
+    }
     double omega = std::max(1.0, get_atomic_volume_A3(props));
     double E_coh = (props.E_coh > 0.5) ? props.E_coh : 4.28;
     double mu_coeff = (props.type == LatticeType::FCC) ? 0.26 :
@@ -1204,11 +1225,14 @@ double MaterialDatabase::get_surface_energy_eV_A2(const MaterialProperties& prop
 HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
     HeliumMaterialParams p;
     switch (Z) {
-        case 14: // Si (Diamond covalent semiconductor — bit-identical to Phases H1-H5)
-            p.he_em_eV = 0.62;
-            p.he_d0_A2_s = 1.1e13;
-            p.he_esol_eV = 1.20;
-            p.he_eb_hev1_eV = 0.90; // curv = 0.30 eV
+        case 14: // Si (van Wieringen & Warmoltz Physica 1956: Q_D=29 kcal/mol=1.26 eV, H_S=11 kcal/mol=0.48 eV, D_0=0.11 cm^2/s;
+                 //     Estreicher PRB 1997: monovacancy repels He, nanocavity traps via flat H_S=0.48 eV, curv=0;
+                 //     gamma_s=1.36 J/m^2 from Tran et al. Sci. Data 2016 / Si(100) exp.)
+            p.he_em_eV = 1.26;
+            p.he_d0_A2_s = 1.1e15;
+            p.he_s0_ostwald = 2.0e-4; // Yields Pi_0 = D_0 * S_0 = 2.2e11 A^2/s matching VWW 1956 / Myers 1993
+            p.he_esol_eV = 0.48;
+            p.he_eb_hev1_eV = 0.48;   // Zero-curvature cavity solution enthalpy H_S (NOT monovacancy binding; curv = 0.0 eV)
             p.he_eb_he2_eV = 0.0;
             p.he_eb_cluster_eV = 0.0;
             p.he_tm_bulk = 0;
@@ -1221,11 +1245,14 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             p.he_zbl_screen_alpha = 1.00;
             p.he_elec_stop_scale = 1.12;
             return p;
-        case 74: // W (BCC, Becquart & Domain PRL 2006; Sefta NF 2013; Zhou Acta Mater 2014; Vitos 1998)
+        case 74: // W (BCC, Becquart & Domain PRL 2006 / NIMB 2007 / JNM 2009: E_m=0.06, E_sol=6.16, E_b(HeV1)=4.57, E_b(He2)=1.03;
+                 //    Boisse JMR 2014 & Perez PRB 2014 bulk TM n~6; Hu Surf. Sci. 2014 & JAP 2015 near-surface TM n~3;
+                 //    Zhou Acta Mater 2014 GB seg; Tyson & Miller Surf. Sci. 1977 exp. gamma_s=3.25 J/m^2)
             p.he_em_eV = 0.06;
             p.he_d0_A2_s = 5.0e12;
+            p.he_s0_ostwald = 0.02;
             p.he_esol_eV = 6.16;
-            p.he_eb_hev1_eV = 4.55; // curv = 1.61 eV
+            p.he_eb_hev1_eV = 4.57; // curv = 1.59 eV (Becquart 2007/2009 128-atom DFT)
             p.he_eb_he2_eV = 1.03;
             p.he_eb_cluster_eV = 1.45;
             p.he_tm_bulk = 6;
@@ -1233,48 +1260,55 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             p.he_tm_gb = 2;
             p.he_gb_seg_eV = 2.20;
             p.he_gb_dihedral_ratio = 0.42;
-            p.he_gamma_s_eV_A2 = 0.203; // 3.25 J/m^2
+            p.he_gamma_s_eV_A2 = 0.203; // 3.25 J/m^2 (Tyson & Miller 1977)
             p.he_cap_fracture_GPa = 12.0;
             p.he_zbl_screen_alpha = 0.90;
             p.he_elec_stop_scale = 1.05;
             return p;
-        case 26: // Fe (BCC, Fu & Willaime PRB 2005; Kurtz & Heinisch JNM 2004; Vitos 1998)
+        case 26: // Fe (BCC, Fu & Willaime PRB 2005 Table I-III & Fig. 4a: E_m=0.06, E_sol=4.37 VASP/4.39 SIESTA,
+                 //     E_b(HeV1)=2.30 [detrap=2.36], E_b(He2)=0.43, E_b(He3)=0.95; Gao JNM 2011 & Deng JNM 2013
+                 //     300 K bulk TM n>=5 & GB n=2; near-surface n=3 extrapolated from W/GB; Tyson & Miller 1977 gamma_s=2.42 J/m^2)
             p.he_em_eV = 0.06;
             p.he_d0_A2_s = 4.0e12;
+            p.he_s0_ostwald = 0.02;
             p.he_esol_eV = 4.37;
-            p.he_eb_hev1_eV = 2.35; // curv = 2.02 eV
-            p.he_eb_he2_eV = 0.83;
-            p.he_eb_cluster_eV = 1.15;
+            p.he_eb_hev1_eV = 2.30; // curv = 2.07 eV (E_detrap = 2.30 + 0.06 = 2.36 eV matching Fu 2005 Table III)
+            p.he_eb_he2_eV = 0.43;  // Fu 2005 Fig. 4a & Gao 2011
+            p.he_eb_cluster_eV = 0.95; // Fu 2005 Fig. 4a (He_3=0.95, He_4=0.99 eV)
             p.he_tm_bulk = 5;
             p.he_tm_surf = 3;
             p.he_tm_gb = 2;
             p.he_gb_seg_eV = 1.60;
             p.he_gb_dihedral_ratio = 0.40;
-            p.he_gamma_s_eV_A2 = 0.151; // 2.42 J/m^2
+            p.he_gamma_s_eV_A2 = 0.151; // 2.42 J/m^2 (Tyson & Miller 1977)
             p.he_cap_fracture_GPa = 6.5;
             p.he_zbl_screen_alpha = 0.92;
             p.he_elec_stop_scale = 1.08;
             return p;
-        case 29: // Cu (FCC, Adams & Wolfer 1988; Wilson 1981; Demkowicz; Vitos 1998)
+        case 29: // Cu (FCC, Gonzalez & Iglesias JMS 2014 E_m=0.069-0.08; Gonzalez et al. MSMSE 2014 Tables 3 & 5:
+                 //     E_sol=3.953, E_b(HeV1)=2.493, E_b(He2)=0.688, E_b(He3)=1.136; Li et al. NIMB 2020 bulk TM n>=3;
+                 //     Tyson & Miller 1977 exp. gamma_s=1.80 J/m^2)
             p.he_em_eV = 0.08;
             p.he_d0_A2_s = 3.0e12;
-            p.he_esol_eV = 3.65;
-            p.he_eb_hev1_eV = 2.15; // curv = 1.50 eV
-            p.he_eb_he2_eV = 0.55;
-            p.he_eb_cluster_eV = 0.85;
-            p.he_tm_bulk = 6;
+            p.he_s0_ostwald = 0.02;
+            p.he_esol_eV = 3.95;
+            p.he_eb_hev1_eV = 2.49; // curv = 1.46 eV (Gonzalez 2014 MSMSE Table 5: 2.493 eV)
+            p.he_eb_he2_eV = 0.69;  // Gonzalez 2014 MSMSE Table 5: 0.688 eV
+            p.he_eb_cluster_eV = 1.14; // Gonzalez 2014 MSMSE Table 5: 1.136 eV
+            p.he_tm_bulk = 3;       // Li et al. NIMB 463 (2020) 30: rapid TM for n >= 3 in bulk Cu
             p.he_tm_surf = 3;
             p.he_tm_gb = 2;
             p.he_gb_seg_eV = 1.10;
             p.he_gb_dihedral_ratio = 0.36;
-            p.he_gamma_s_eV_A2 = 0.112; // 1.80 J/m^2
+            p.he_gamma_s_eV_A2 = 0.112; // 1.80 J/m^2 (Tyson & Miller 1977)
             p.he_cap_fracture_GPa = 3.5;
             p.he_zbl_screen_alpha = 0.93;
             p.he_elec_stop_scale = 1.06;
             return p;
-        case 28: // Ni (FCC, Adams & Wolfer 1988; Wilson 1981; Vitos 1998)
+        case 28: // Ni (FCC, Adams & Wolfer JNM 1988; Wilson 1981; Tyson & Miller 1977)
             p.he_em_eV = 0.14;
             p.he_d0_A2_s = 3.0e12;
+            p.he_s0_ostwald = 0.02;
             p.he_esol_eV = 4.50;
             p.he_eb_hev1_eV = 2.60; // curv = 1.90 eV
             p.he_eb_he2_eV = 0.65;
@@ -1289,9 +1323,10 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             p.he_zbl_screen_alpha = 0.92;
             p.he_elec_stop_scale = 1.08;
             return p;
-        case 22: // Ti (HCP, Wang et al. JNM 2012; DFT Ti-He; Vitos 1998)
+        case 22: // Ti (HCP, Wang et al. JNM 2012; DFT Ti-He; Tyson & Miller 1977)
             p.he_em_eV = 0.16;
             p.he_d0_A2_s = 3.5e12;
+            p.he_s0_ostwald = 0.02;
             p.he_esol_eV = 3.10;
             p.he_eb_hev1_eV = 2.20; // curv = 0.90 eV
             p.he_eb_he2_eV = 0.45;
@@ -1315,6 +1350,7 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             p.he_em_eV = (props.type == LatticeType::BCC) ? 0.08 :
                          (props.type == LatticeType::HCP) ? 0.15 : 0.10;
             p.he_d0_A2_s = 3.5e12;
+            p.he_s0_ostwald = 0.02;
             p.he_esol_eV = std::clamp(0.85 * ecoh, 2.5, 6.5);
             p.he_eb_hev1_eV = std::clamp(0.60 * p.he_esol_eV, 1.5, 4.8);
             p.he_eb_he2_eV = std::clamp(0.15 * p.he_esol_eV, 0.35, 1.10);
@@ -1393,7 +1429,8 @@ ElasticConstantsGPa MaterialDatabase::get_elastic_constants_GPa(int Z) {
 
 double MaterialDatabase::get_thermal_diffusivity_cm2_s(const MaterialProperties& props, bool is_amorphous) {
     if (props.Z == 14) {
-        // Amorphous Si phonon-glass limit (~0.015 cm^2/s) vs crystalline Si (~0.88 cm^2/s)
+        // Amorphous Si thick-film upper bound (0.015 cm^2/s; nanoscale d<100 nm pure a-Si diffuson limit ~0.007 cm^2/s per Braun 2016)
+        // vs crystalline Si (~0.88 cm^2/s, CRC 300 K)
         return is_amorphous ? 0.015 : 0.88;
     }
     if (is_amorphous) {
@@ -1403,9 +1440,9 @@ double MaterialDatabase::get_thermal_diffusivity_cm2_s(const MaterialProperties&
         return std::clamp((1.0 / 3.0) * cs_cm_s * d_nn_cm, 0.005, 0.35);
     }
     switch (props.Z) {
-        case 74: return 0.66; // W
-        case 26: return 0.23; // Fe
-        case 29: return 1.11; // Cu
+        case 74: return 0.68; // W  (CRC 97th ed. Sec. 12, 300 K: 1.74 / (19.3 * 0.132) = 0.683 cm^2/s)
+        case 26: return 0.23; // Fe (CRC 97th ed. Sec. 12, 300 K: 0.802 / (7.87 * 0.449) = 0.227 cm^2/s)
+        case 29: return 1.17; // Cu (CRC 97th ed. Sec. 12, 300 K: 4.01 / (8.96 * 0.384) = 1.166 cm^2/s)
         case 28: return 0.23; // Ni
         case 22: return 0.09; // Ti
         case 13: return 0.97; // Al

@@ -59,10 +59,11 @@ struct MaterialProperties {
 };
 
 struct HeliumMaterialParams {
-    double he_em_eV{0.62};               // Interstitial He migration barrier E_m^He (eV)
-    double he_d0_A2_s{1.1e13};           // Interstitial He diffusivity prefactor D_0 (A^2/s)
-    double he_esol_eV{1.20};             // He solution energy from infinite cavity E_sol^He (eV)
-    double he_eb_hev1_eV{0.90};          // Substitutional HeV1 binding energy E_b(HeV1) (eV)
+    double he_em_eV{1.26};               // Interstitial He migration barrier E_m^He (eV; VWW 1956 Si default)
+    double he_d0_A2_s{1.1e15};           // Interstitial He diffusivity prefactor D_0 (A^2/s; VWW 1956 Si 0.11 cm^2/s)
+    double he_s0_ostwald{2.0e-4};        // Dimensionless Ostwald solubility prefactor S_0 (Si: 2.0e-4 from VWW 1956; metals: 0.02)
+    double he_esol_eV{0.48};             // He solution enthalpy from infinite cavity E_sol^He (eV; VWW 1956 Si H_S = 11 kcal/mol)
+    double he_eb_hev1_eV{0.48};          // Substitutional HeV1 binding energy in metals (or flat cavity H_S in Si; zero curvature)
     double he_eb_he2_eV{0.0};            // Interstitial He-He dimer binding energy E_b(He2) (eV; 0 = no self-trapping)
     double he_eb_cluster_eV{0.0};        // Interstitial He_k (k>=3) binding plateau (eV)
     int    he_tm_bulk{0};                // Bulk trap-mutation size threshold n_TM^bulk (0 = disabled)
@@ -70,9 +71,9 @@ struct HeliumMaterialParams {
     int    he_tm_gb{0};                  // HAGB core trap-mutation threshold n_TM^GB (when N_V_abs == 0)
     double he_gb_seg_eV{0.30};           // General HAGB He segregation energy E_seg^HAGB (eV)
     double he_gb_dihedral_ratio{0.38};   // Default clean-metal gamma_HAGB / gamma_s (cos(psi) = ratio / 2)
-    double he_gamma_s_eV_A2{0.085};      // Orientation-averaged surface energy gamma_s (eV/A^2; Vitos 1998)
+    double he_gamma_s_eV_A2{0.085};      // Orientation-averaged surface energy gamma_s (eV/A^2; Tyson & Miller 1977 / Tran 2016)
     double he_cap_fracture_GPa{7.0};     // Thin-ligament cap fracture strength sigma_frac (GPa)
-    double he_zbl_screen_alpha{1.0};     // Z1==2 low-energy ZBL screening-length scale alpha_He(Z2)
+    double he_zbl_screen_alpha{1.0};     // Z1==2 effective low-energy ZBL screening-length scale alpha_He(Z2)
     double he_elec_stop_scale{1.0};      // Z1==2 low-energy electronic stopping scale k_e^He(Z2)
 
     double get_curv_eV() const {

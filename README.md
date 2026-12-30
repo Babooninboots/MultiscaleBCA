@@ -1,4 +1,4 @@
-# MultiscaleBCA (v1.1.0 — Core CLI Engine)
+# MultiscaleBCA — Core CLI Engine
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Babooninboots/MultiscaleBCA?label=Release&color=007ec6)](https://github.com/Babooninboots/MultiscaleBCA/releases/latest)
@@ -6,7 +6,7 @@
 
 **MultiscaleBCA** is an Apache-2.0 open-source, multithreaded **Binary Collision Approximation (BCA)** and continuous pseudo-MD radiation damage engine written in modern **C++20** (`OpenMP`), spanning timescales from ballistic scattering ($10^{-15}\text{ s}$) to high-dose cumulative microstructural and surface evolution ($10^2\text{ s}$) with exact integer mass conservation.
 
-> **New in v1.1.0:** Two-window $(t_{\mathrm{bal}}, t_{\mathrm{spike}})$ temporal bridge, phase-gated Corotational Jeffreys (Jaumann) and Oldroyd-B viscoelastic surface closures (`--visc-amorph-only`), decoupled continuum mass surface $h_{\mathrm{mass}}$ vs.\ rebuildable bubble elastic-dome uplift $h_{\mathrm{el}}$, exact `erfcx`-stabilized 1D reaction–diffusion He outgassing, and the accompanying open benchmark data package in [`viscoelastic/`](viscoelastic/README.md).
+> **New in v1.1.1:** Literature-verified He transport and trapping calibration across c-Si (van Wieringen & Warmoltz 1956 with element-specific Ostwald prefactor $S_0$), BCC Fe/W, and FCC Cu (González 2014; Li et al. 2020 $n_{\mathrm{TM}}^{\mathrm{bulk}} = 3$), exact single-crystal Voigt–Reuss–Hill isotropic shear moduli ($\mu_{\mathrm{VRH}}$), CRC 300 K metallic thermal diffusivities, upgraded Suite 3B ($N = 4,096$, $\Phi = 10^{16}\;\mathrm{cm}^{-2}$) constitutive symmetry-breaking ensemble, and fully synchronized single-commit open benchmark datasets and figures in [`viscoelastic/`](viscoelastic/README.md).
 
 ![Multiscale Binary Collision Approximation (BCA) Simulator: Layered Architecture & Coupling Paradigms](docs/fig1_architecture.jpg)
 

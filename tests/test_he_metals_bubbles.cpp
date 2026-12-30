@@ -167,11 +167,11 @@ void test_gate_m1_params_eos_and_ballistic_ranges() {
     const auto hp_ni = MaterialDatabase::get_helium_params(28);
     const auto hp_ti = MaterialDatabase::get_helium_params(22);
 
-    require(std::abs(hp_si.get_curv_eV() - 0.30) < 1e-9, "Si curvature must remain bit-identical 0.30 eV");
+    require(std::abs(hp_si.he_em_eV - 1.26) < 1e-6 && std::abs(hp_si.he_esol_eV - 0.48) < 1e-6 && std::abs(hp_si.get_curv_eV()) < 1e-9, "Si He VWW params mismatch");
     require(hp_si.he_tm_bulk == 0, "Si bulk TM must stay disabled");
-    require(std::abs(hp_w.he_esol_eV - 6.16) < 1e-6 && std::abs(hp_w.get_curv_eV() - 1.61) < 1e-6, "W He params mismatch");
-    require(std::abs(hp_fe.he_esol_eV - 4.37) < 1e-6 && hp_fe.he_tm_bulk == 5, "Fe He params mismatch");
-    require(std::abs(hp_cu.he_esol_eV - 3.65) < 1e-6 && hp_cu.he_tm_bulk == 6, "Cu He params mismatch");
+    require(std::abs(hp_w.he_esol_eV - 6.16) < 1e-6 && std::abs(hp_w.get_curv_eV() - 1.59) < 1e-6, "W He params mismatch");
+    require(std::abs(hp_fe.he_esol_eV - 4.37) < 1e-6 && std::abs(hp_fe.he_eb_he2_eV - 0.43) < 1e-6 && std::abs(hp_fe.he_eb_hev1_eV - 2.30) < 1e-6 && hp_fe.he_tm_bulk == 5, "Fe He params mismatch");
+    require(std::abs(hp_cu.he_esol_eV - 3.95) < 1e-6 && std::abs(hp_cu.he_eb_hev1_eV - 2.49) < 1e-6 && hp_cu.he_tm_bulk == 3, "Cu He params mismatch");
     require(std::abs(hp_ni.he_esol_eV - 4.50) < 1e-6 && hp_ni.he_tm_bulk == 6, "Ni He params mismatch");
     require(std::abs(hp_ti.he_esol_eV - 3.10) < 1e-6 && hp_ti.he_tm_bulk == 5, "Ti He params mismatch");
 
@@ -189,13 +189,13 @@ void test_gate_m1_params_eos_and_ballistic_ranges() {
     auto hp_w_neg = cfg_neg.get_effective_he_params(MaterialDatabase::get_properties(74));
     require(std::abs(hp_w_neg.he_gb_dihedral_ratio - (-0.25)) < 1e-9, "Negative he_gb_dihedral_ratio must pass through");
 
-    // 2. Verify W HeV1 curvature binding (4.55 eV) -> zero RT leakage, realistic ~1500-1800 K TDS desorption
+    // 2. Verify W HeV1 curvature binding (4.57 eV, Becquart 2007/2009) -> zero RT leakage, realistic ~1500-1800 K TDS desorption
     const double omega_w = MaterialDatabase::get_atomic_volume_A3(MaterialDatabase::get_properties(74));
-    auto eos_w_rt = HeliumKineticsManager::compute_he_eos(1, 1, 300.0, omega_w, hp_w.he_esol_eV, hp_w.he_em_eV, hp_w.he_d0_A2_s, hp_w.get_curv_eV());
-    auto eos_w_hi = HeliumKineticsManager::compute_he_eos(1, 1, 1650.0, omega_w, hp_w.he_esol_eV, hp_w.he_em_eV, hp_w.he_d0_A2_s, hp_w.get_curv_eV());
+    auto eos_w_rt = HeliumKineticsManager::compute_he_eos(1, 1, 300.0, omega_w, hp_w.he_esol_eV, hp_w.he_em_eV, hp_w.he_d0_A2_s, hp_w.get_curv_eV(), hp_w.he_s0_ostwald);
+    auto eos_w_hi = HeliumKineticsManager::compute_he_eos(1, 1, 1650.0, omega_w, hp_w.he_esol_eV, hp_w.he_em_eV, hp_w.he_d0_A2_s, hp_w.get_curv_eV(), hp_w.he_s0_ostwald);
     std::cout << "  W He1V1 EoS: E_bind_0=" << eos_w_rt.E_bind_0_eV << " eV | K_emit(300K)=" << eos_w_rt.K_emit_He_s
               << " s^-1 | K_emit(1650K)=" << eos_w_hi.K_emit_He_s << " s^-1\n";
-    require(std::abs(eos_w_rt.E_bind_0_eV - 4.55) < 1e-6, "W He1V1 E_bind_0 must equal 4.55 eV");
+    require(std::abs(eos_w_rt.E_bind_0_eV - 4.57) < 1e-6, "W He1V1 E_bind_0 must equal 4.57 eV");
     require(eos_w_rt.K_emit_He_s < 1e-20, "W He1V1 must not detrap at 300 K");
     require(eos_w_hi.K_emit_He_s > 1e-3, "W He1V1 must thermally detrap near 1650 K");
 

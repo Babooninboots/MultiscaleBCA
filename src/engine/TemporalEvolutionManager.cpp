@@ -1889,7 +1889,7 @@ double TemporalEvolutionManager::compute_vacancy_emission_rate(const PersistentC
     if (!c.is_sft && !c.is_loop && c.he_atoms > 0) {
         const HeliumMaterialParams hp = config.get_effective_he_params(props);
         auto eos = HeliumKineticsManager::compute_he_eos(
-            c.size, c.he_atoms, T, omega, hp.he_esol_eV, hp.he_em_eV, hp.he_d0_A2_s, hp.get_curv_eV()
+            c.size, c.he_atoms, T, omega, hp.he_esol_eV, hp.he_em_eV, hp.he_d0_A2_s, hp.get_curv_eV(), hp.he_s0_ostwald
         );
         Eb_V += eos.P_eV_A3 * omega;
     }

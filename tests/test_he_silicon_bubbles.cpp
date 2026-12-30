@@ -454,9 +454,9 @@ static void gate5_amorphization_he_handover_zero_leak() {
     }
     int32_t cid = reg.create_cluster(DefectType::VACANCY, vids);
     for (int k = 0; k < 10; ++k) hm.inject_implanted_he({25.0, 0.0, 0.0}, nullptr);
-    // Drive trapping at 500 K or transfer cleanly by running kinetics with surface sink off
+    // Drive trapping at 700 K (matching VWW 1956 E_m = 1.26 eV diffusivity) with surface sink off
     cfg.enable_surface_sink = false;
-    hm.advance_helium_kinetics(reg, 0.5, 500.0, 150.0, &am, nullptr);
+    hm.advance_helium_kinetics(reg, 0.5, 700.0, 150.0, &am, nullptr);
     int64_t he_in_bub_pre = reg.count_cluster_he_atoms();
     require(hm.assert_helium_conservation(reg, &am), "Pre-amorph He conservation failed");
 

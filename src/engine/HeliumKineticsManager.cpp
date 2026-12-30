@@ -152,7 +152,8 @@ HeliumEoSResult HeliumKineticsManager::compute_he_eos(
     double he_esol_eV,
     double he_em_eV,
     double he_d0_A2_s,
-    double he_curv_eV
+    double he_curv_eV,
+    double he_s0_ostwald
 ) {
     HeliumEoSResult out;
     const double kB = 8.617333262e-5; // eV / K
@@ -190,14 +191,14 @@ HeliumEoSResult HeliumKineticsManager::compute_he_eos(
     // Exact diffusion-limited detailed-balance He emission rate from Carnahan-Starling fugacity:
     //   C_He^eq = S_0 * (f_He / kB T) * exp(-E_bind_0 / kB T) = S_0 * rho_He * exp(-(E_bind_0 - mu_ex^CS) / kB T)  [A^-3]
     //   K_emit^He = 4*pi*R * D_0 * S_0 * rho_He * exp(-(E_bind_0 + E_m^He - mu_ex^CS) / kB T)                      [s^-1]
-    // where S_0 = 0.02 is the dimensionless Ostwald solubility entropic prefactor (translational-to-interstitial
-    // vibrational entropy loss n_T * Lambda_th^3 * Z_vib; matches Van Wieringen & Warmoltz 1956 / Myers 1993
-    // permeation prefactor Pi_0 = D_0 * S_0 ~ 2.2e11 A^2/s and Corni 1997 750-820 C TDS peak).
-    constexpr double S0_OSTWALD = 0.02;
+    // where S_0 is the element-specific dimensionless Ostwald solubility entropic prefactor
+    // (c-Si: S_0 = 2.0e-4 with D_0 = 1.1e15 A^2/s -> Pi_0 = D_0 * S_0 = 2.2e11 A^2/s matching Van Wieringen &
+    // Warmoltz 1956 / Myers 1993 and Corni 1997 750-820 C TDS peak; metals: S_0 = 0.02).
+    const double s0_eff = std::max(1.0e-10, he_s0_ostwald);
     out.E_eff_detrap_eV = std::max(he_em_eV, out.E_bind_0_eV + he_em_eV - out.mu_ex_eV);
     const double exp_arg = -out.E_eff_detrap_eV / (kB * T);
     if (exp_arg > -80.0) {
-        out.K_emit_He_s = 4.0 * M_PI * out.R_A * he_d0_A2_s * S0_OSTWALD * out.rho_he_A3 * std::exp(exp_arg);
+        out.K_emit_He_s = 4.0 * M_PI * out.R_A * he_d0_A2_s * s0_eff * out.rho_he_A3 * std::exp(exp_arg);
     } else {
         out.K_emit_He_s = 0.0;
     }
@@ -434,7 +435,7 @@ int HeliumKineticsManager::run_shallow_cap_rupture(
     std::vector<int32_t> to_burst;
     for (const auto& [cid, c] : registry.get_all_clusters()) {
         if (!c.is_bubble() || c.size <= 0) continue;
-        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         double depth_c = boundary.get_mass_depth_below_surface_A(c.centroid);
         double t_lig = depth_c - eos.R_A;
 
@@ -636,7 +637,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
 
             double R0 = 0.0;
             double P_lp0 = eval_lp_threshold(n_cur, R0);
-            auto eos0 = compute_he_eos(n_cur, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos0 = compute_he_eos(n_cur, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             if (eos0.P_eV_A3 <= P_lp0) {
                 c.bubble_pressure_GPa = eos0.P_GPa;
                 continue;
@@ -647,7 +648,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
             double R_new = R0;
             for (int dn = 1; dn <= max_dn; ++dn) {
                 double P_lp_t = eval_lp_threshold(n_cur + dn, R_new);
-                auto eos_t = compute_he_eos(n_cur + dn, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+                auto eos_t = compute_he_eos(n_cur + dn, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
                 delta_n = dn;
                 if (eos_t.P_eV_A3 <= P_lp_t) break;
             }
@@ -695,7 +696,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
                 registry.create_cluster(DefectType::INTERSTITIAL, new_i_ids, b_frank, true, true, false, false, false, true);
             }
 
-            auto eos_post = compute_he_eos(registry.get_cluster(cid).size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos_post = compute_he_eos(registry.get_cluster(cid).size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             registry.get_cluster(cid).bubble_pressure_GPa = eos_post.P_GPa;
             total_loop_punch_events++;
             total_punched_sias += delta_n;
@@ -768,7 +769,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
             R0_curv = r_tmp;
             if (p_th < P_lp_min) P_lp_min = p_th;
         }
-        auto eos0 = compute_he_eos(n_cur, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos0 = compute_he_eos(n_cur, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         if (eos0.P_eV_A3 <= P_lp_min) {
             c.bubble_pressure_GPa = eos0.P_GPa;
             continue;
@@ -805,7 +806,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
         double R_new_curv = R0_curv;
         for (int dn = 1; dn <= max_dn; ++dn) {
             double P_lp_t = eval_cand_threshold(chosen, n_cur + dn, R_new_curv);
-            auto eos_t = compute_he_eos(n_cur + dn, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos_t = compute_he_eos(n_cur + dn, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             delta_n = dn;
             if (eos_t.P_eV_A3 <= P_lp_t) break;
         }
@@ -879,7 +880,7 @@ int HeliumKineticsManager::run_bubble_loop_punching(
             }
         }
 
-        auto eos_post = compute_he_eos(registry.get_cluster(cid).size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos_post = compute_he_eos(registry.get_cluster(cid).size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         registry.get_cluster(cid).bubble_pressure_GPa = eos_post.P_GPa;
 
         total_loop_punch_events++;
@@ -1037,7 +1038,7 @@ int HeliumKineticsManager::run_trap_mutation_step(
         } else {
             refresh_cluster_lenticular_dims(cl, omega);
         }
-        auto eos_init = compute_he_eos(1, ic.m_he, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos_init = compute_he_eos(1, ic.m_he, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         cl.bubble_pressure_GPa = eos_init.P_GPa;
 
         // Host mass conservation partner:
@@ -1209,7 +1210,7 @@ int HeliumKineticsManager::run_gb_he_segregation_kinetics(
             auto& cl = registry.get_cluster(new_cid);
             cl.he_atoms = m_tr;
             anchor_gb_bubble_metadata(cl, pt.patch_id, pt.grain_i, pt.grain_j, gb_norm, omega, gb_reg);
-            auto eos_init = compute_he_eos(1, m_tr, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos_init = compute_he_eos(1, m_tr, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             cl.bubble_pressure_GPa = eos_init.P_GPa;
 
             if (tier1_vac) {
@@ -1327,7 +1328,7 @@ int HeliumKineticsManager::feed_gb_bubbles_from_patches(
         int dn_feed = 0;
         while (pt.N_V_abs - dn_feed > 0) {
             int n_try = c.size + dn_feed;
-            auto eos = compute_he_eos(n_try, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos = compute_he_eos(n_try, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             double R_curv = eos.R_A * inv_cbrt_fv;
             double P_lap_gb = 2.0 * gamma_s / std::max(1.0, R_curv);
             if (eos.P_eV_A3 <= P_lap_gb) break;
@@ -1451,7 +1452,7 @@ void HeliumKineticsManager::refresh_pressures_and_elastic_swelling(
             bubble_el_vol_A3.erase(cid);
             continue;
         }
-        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         c.bubble_pressure_GPa = eos.P_GPa;
         refresh_cluster_lenticular_dims(c, omega);
 
@@ -1720,7 +1721,7 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
             bub_cids.push_back(cid);
             double R_cap = std::max(r_he_v, c.radius + r_he_cap_pad);
             k2_bub_layer += (4.0 * M_PI * R_cap) / V_kin;
-            auto eos_i = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos_i = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             sum_k_emit_layer += eos_i.K_emit_He_s;
             sum_m_layer += static_cast<double>(c.he_atoms);
         }
@@ -1737,7 +1738,7 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
         int32_t m_cur = c.he_atoms;
         if (m_cur <= 0) continue;
 
-        auto eos0 = compute_he_eos(c.size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos0 = compute_he_eos(c.size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         if (eos0.K_emit_He_s * delta_t_s <= 1e-12) continue;
 
         const double x_surf = std::max(a0, boundary.get_depth_below_surface_A(c.centroid));
@@ -1752,7 +1753,7 @@ int64_t HeliumKineticsManager::advance_helium_kinetics(
         int32_t total_emitted_bulk = 0;
 
         for (int s = 0; s < n_sub && m_cur > 0; ++s) {
-            auto eos_s = compute_he_eos(c.size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+            auto eos_s = compute_he_eos(c.size, m_cur, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
             double f_perm = 0.0;
             if (config.enable_surface_sink && erfc_lag > 1e-15) {
                 double geom_factor = 1.0 / (1.0 + (4.0 * M_PI * eos_s.R_A * n_bub_active * x_surf) / area);
@@ -2263,7 +2264,7 @@ void HeliumKineticsManager::export_bubble_table(
     for (const auto& [cid, c] : registry.get_all_clusters()) {
         if (c.type != DefectType::VACANCY || c.size <= 0 || c.is_loop || c.is_sft) continue;
         if (c.he_atoms <= 0 && c.size < 4) continue;
-        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV);
+        auto eos = compute_he_eos(c.size, c.he_atoms, T_K, omega, he_params.he_esol_eV, he_params.he_em_eV, he_params.he_d0_A2_s, curv_eV, he_params.he_s0_ostwald);
         double depth_A = boundary.get_mass_depth_below_surface_A(c.centroid);
         double ratio = static_cast<double>(c.he_atoms) / static_cast<double>(std::max(1, c.size));
         double la = (c.lens_a_A > 1e-6) ? c.lens_a_A : eos.R_A;

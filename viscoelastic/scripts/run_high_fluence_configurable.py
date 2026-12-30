@@ -822,9 +822,9 @@ def generate_fig6(
             div_lbl = f"div={div_cnt}/{n_seeds} ({total_trips_all} {trip_word_all})"
         scale_note = "" if (rheo == "newtonian" or "newtonian" not in model_stats) else f" | {vmax_newt / vmax_visc:.1f}x scale"
         rq_lbl = (
-            f"{st['rq_steady_mean_A_mean']:.4f} A"
+            rf"{st['rq_steady_mean_A_mean']:.4f}\;\mathrm{{\AA}}"
             if n_seeds == 1
-            else rf"{st['rq_steady_mean_A_mean']:.4f}\pm{st['rq_steady_mean_A_sd']:.4f} A"
+            else rf"{st['rq_steady_mean_A_mean']:.4f}\pm{st['rq_steady_mean_A_sd']:.4f}\;\mathrm{{\AA}}"
         )
         ax.set_title(
             f"{ptag} {title} (seed={rep_seed}) @ ${phi_tex}\\;\\mathrm{{cm}}^{{-2}}$\n"
@@ -990,10 +990,13 @@ def main() -> int:
     write_csv(csv_dir / f"high_fluence_{tag}_trajectories.csv", traj_rows)
 
     total_elapsed = time.perf_counter() - t0
+    manifest_git = git_rev
+    if manifest_git == "unknown" and all_summaries:
+        manifest_git = str(all_summaries[0].get("git_commit", "unknown") or "unknown")
     manifest = {
         "created_at": datetime.now().isoformat(),
         "tag": tag,
-        "git_commit": git_rev,
+        "git_commit": manifest_git,
         "seeds": seeds,
         "models": models,
         "num_ions": num_ions,
