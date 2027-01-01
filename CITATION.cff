@@ -4,8 +4,11 @@ type: software
 title: "MultiscaleBCA: Multiscale Binary Collision Approximation Simulator for Radiation Damage and Surface Evolution"
 version: 1.2.0
 date-released: 2026-12-31
-doi: 10.5281/zenodo.25303711
+doi: 10.5281/zenodo.25857034
 identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25857034
+    description: "MultiscaleBCA v1.2.0 archived release (91-element literature audit and primary cascade FP upgrades) on Zenodo"
   - type: doi
     value: 10.5281/zenodo.25303711
     description: "Concept DOI representing all versions of MultiscaleBCA on Zenodo (always resolves to the latest release)"

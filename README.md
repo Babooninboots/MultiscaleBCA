@@ -105,7 +105,7 @@ python tests/test_cumulative_physics.py
 - **[Element Properties Library](SUPPORT/data_tables/element_properties_library.md):** 92-element parameter table (backed by [src/core/elements_database.json](src/core/elements_database.json)).
 - **Archived Releases (Zenodo):**
   - **All Versions (Concept DOI):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303711.svg)](https://doi.org/10.5281/zenodo.25303711) (`doi: 10.5281/zenodo.25303711`, always resolves to the latest release)
-  - **v1.2.0** (91-Element Literature Parameter Audit & Primary Cascade FP Engine Upgrades — Plan A/B1/C): archived via Concept DOI `10.5281/zenodo.25303711`
+  - **v1.2.0** (91-Element Literature Parameter Audit & Primary Cascade FP Engine Upgrades — Plan A/B1/C): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25857034.svg)](https://doi.org/10.5281/zenodo.25857034) (`doi: 10.5281/zenodo.25857034`)
   - **v1.1.1** (Literature-Calibrated He/VRH/Dth Parameters & Unified Open Benchmark Data): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25780252.svg)](https://doi.org/10.5281/zenodo.25780252) (`doi: 10.5281/zenodo.25780252`)
   - **v1.1.0** (Two-Window Viscoelastic Surface Rheology & Open Benchmark Data): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25739823.svg)](https://doi.org/10.5281/zenodo.25739823) (`doi: 10.5281/zenodo.25739823`)
   - **v1.0.0** (Core MultiscaleBCA Release & Methodological Review, [arXiv:2612.27811](https://arxiv.org/abs/2612.27811)): [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25303712.svg)](https://doi.org/10.5281/zenodo.25303712) (`doi: 10.5281/zenodo.25303712`)
