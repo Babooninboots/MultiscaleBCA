@@ -73,11 +73,11 @@ class TestFPBenchmark(unittest.TestCase):
         self.assertEqual(len(res_ti), 1)
         self.assertAlmostEqual(res_ti[0]["value_fp"], 6.01 * (10.0 ** 0.80), places=4)
 
-        # Setyawan 2015 two-regime W across 35 keV transition
+        # Setyawan 2015 two-regime W across 35 keV transition (E_MD == T_dam)
         res_w_lo = evaluate_element_md_fits("W", fits, e_pka_keV=20.0, td_keV=15.0)
         res_w_hi = evaluate_element_md_fits("W", fits, e_pka_keV=100.0, td_keV=80.0)
-        self.assertAlmostEqual(res_w_lo[0]["value_fp"], 0.49 * ((20000.0 / 128.0) ** 0.74), places=4)
-        self.assertAlmostEqual(res_w_hi[0]["value_fp"], 0.02 * ((100000.0 / 128.0) ** 1.30), places=4)
+        self.assertAlmostEqual(res_w_lo[0]["value_fp"], 0.49 * ((15000.0 / 128.0) ** 0.74), places=4)
+        self.assertAlmostEqual(res_w_hi[0]["value_fp"], 0.02 * ((80000.0 / 128.0) ** 1.30), places=4)
 
     def test_manual_md_crud_and_validation(self):
         with self.assertRaises(ValueError):
@@ -209,12 +209,15 @@ class TestFPBenchmark(unittest.TestCase):
             self.assertIn("sub_nd_lt6_frac", c_headers)
             self.assertNotIn("max_sia_cluster_mean", c_headers)
             self.assertNotIn("mode1_max_int_global", c_headers)
-            self.assertGreaterEqual(len(res["figures"]), 5)
+            self.assertGreaterEqual(len(res["figures"]), 6)
             self.assertTrue((out_dir / "figures" / "fig4_clusters_and_loops_fe.png").is_file())
             self.assertTrue((out_dir / "figures" / "fig5_cross_element_clusters_loops.png").is_file())
+            self.assertTrue((out_dir / "subdomain_snapshots" / "Fe_default_inter_intra_300K_100keV" / "ion_defects.txt").is_file())
+            self.assertTrue((out_dir / "figures" / "fig6_subdomain_spatial_fe_100keV.png").is_file())
             report_text = Path(res["report_md"]).read_text(encoding="utf-8")
             self.assertIn("## 5. Primary Defect Cluster & Dislocation Loop Statistics", report_text)
             self.assertIn("Large SIA Loops ($n>6$)", report_text)
+            self.assertIn("## 6. Subdomain Spatial Anatomy", report_text)
             for fp in res["figures"]:
                 self.assertTrue(Path(fp).is_file())
 

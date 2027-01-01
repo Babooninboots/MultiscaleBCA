@@ -172,8 +172,8 @@ void test_gate_m1_params_eos_and_ballistic_ranges() {
     require(std::abs(hp_w.he_esol_eV - 6.16) < 1e-6 && std::abs(hp_w.get_curv_eV() - 1.59) < 1e-6, "W He params mismatch");
     require(std::abs(hp_fe.he_esol_eV - 4.37) < 1e-6 && std::abs(hp_fe.he_eb_he2_eV - 0.43) < 1e-6 && std::abs(hp_fe.he_eb_hev1_eV - 2.30) < 1e-6 && hp_fe.he_tm_bulk == 5, "Fe He params mismatch");
     require(std::abs(hp_cu.he_esol_eV - 3.95) < 1e-6 && std::abs(hp_cu.he_eb_hev1_eV - 2.49) < 1e-6 && hp_cu.he_tm_bulk == 3, "Cu He params mismatch");
-    require(std::abs(hp_ni.he_esol_eV - 4.50) < 1e-6 && hp_ni.he_tm_bulk == 6, "Ni He params mismatch");
-    require(std::abs(hp_ti.he_esol_eV - 3.10) < 1e-6 && hp_ti.he_tm_bulk == 5, "Ti He params mismatch");
+    require(std::abs(hp_ni.he_esol_eV - 4.50) < 1e-6 && std::abs(hp_ni.he_eb_he2_eV - 0.22) < 1e-6 && hp_ni.he_tm_bulk == 6, "Ni He params mismatch");
+    require(std::abs(hp_ti.he_esol_eV - 2.67) < 1e-6 && std::abs(hp_ti.he_eb_hev1_eV - 1.10) < 1e-6 && std::abs(hp_ti.he_em_eV - 0.30) < 1e-6 && std::abs(hp_ti.he_eb_he2_eV - 0.66) < 1e-6 && hp_ti.he_tm_bulk == 5, "Ti He params mismatch");
 
     const auto ec_w  = MaterialDatabase::get_elastic_constants_GPa(74);
     const auto ec_cu = MaterialDatabase::get_elastic_constants_GPa(29);

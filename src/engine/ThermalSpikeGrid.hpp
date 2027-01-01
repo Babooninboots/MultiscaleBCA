@@ -42,6 +42,7 @@ struct Subcascade {
     std::vector<GridIndex> topological_centers;
     int max_layer;
     std::set<GridIndex> shell_cells;
+    int ballistic_displacements{0};
 };
 
 class ThermalSpikeGrid {
@@ -70,8 +71,12 @@ public:
     }
 
     void deposit_energy(const Vector3D& pos, double energy);
+    void deposit_ballistic_displacement(const Vector3D& pos);
 
     std::vector<Subcascade> analyze_subdomains(double shell_energy_cutoff);
+
+    double get_total_raw_energy_eV() const;
+    std::vector<std::pair<GridIndex, double>> get_submolten_cells() const;
 
     // Effective near-surface thermal-spike characteristic radius R_s [A] (handles low-energy sub-mu cascades)
     double compute_surface_spike_radius_A(
@@ -91,6 +96,7 @@ private:
     double eta_eph{0.92};
     
     std::unordered_map<GridIndex, double> grid;
+    std::unordered_map<GridIndex, int> disp_grid;
     std::unordered_map<GridIndex, int> cell_domains;
 
     const PolyCrystalTopology* poly_topo{nullptr};

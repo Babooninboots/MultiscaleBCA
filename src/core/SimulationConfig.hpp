@@ -56,6 +56,8 @@ struct SimulationConfig {
     bool enable_electronic_stopping = true;
     
     double overlap_defect_scalar = 0.25;
+    double inter_overlap_kappa = 2.0;       // Saturation capture rate kappa_0 in 1 - exp(-kappa * phi_shell) for inter-subdomain overlap
+    double inter_mu_gate_power = 1.0;       // Linear supercritical soft-gate exponent p = 1.0 for inter-subdomain overlap
     double intra_overlap_scalar = 18.0;     // Dimensionless supercritical intra-subdomain overlap yield scalar beta_intra (--intra-scalar)
     bool intra_overlap_scalar_set = false;  // When true, intra_overlap_scalar is used directly without scaling by overlap_defect_scalar/0.25
     double intra_loop_sweep_eta = 0.25;     // Fraction eta_loop of lobe SIA budget swept into bisecting-plane giant loops (--intra-loop-eta)

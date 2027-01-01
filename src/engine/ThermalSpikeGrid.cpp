@@ -71,6 +71,37 @@ void ThermalSpikeGrid::deposit_energy(const Vector3D& pos, double energy) {
     grid[{ix, iy, iz}] += energy;
 }
 
+void ThermalSpikeGrid::deposit_ballistic_displacement(const Vector3D& pos) {
+    if (pos.x < 0.0) return;
+    int ix = static_cast<int>(std::floor(pos.x / cell_size));
+    int iy = static_cast<int>(std::floor(pos.y / cell_size));
+    int iz = static_cast<int>(std::floor(pos.z / cell_size));
+    disp_grid[{ix, iy, iz}] += 1;
+}
+
+double ThermalSpikeGrid::get_total_raw_energy_eV() const {
+    double total = 0.0;
+    for (const auto& [idx, energy] : grid) {
+        if (energy > 0.0 && idx.x >= 0) total += energy;
+    }
+    return total;
+}
+
+std::vector<std::pair<GridIndex, double>> ThermalSpikeGrid::get_submolten_cells() const {
+    std::vector<std::pair<GridIndex, double>> out;
+    out.reserve(grid.size());
+    for (const auto& [idx, energy] : grid) {
+        if (energy > 0.0 && idx.x >= 0 && cell_domains.find(idx) == cell_domains.end()) {
+            out.push_back({idx, energy});
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    return out;
+}
+
 std::vector<Subcascade> ThermalSpikeGrid::analyze_subdomains(double shell_energy_cutoff) {
     // Apply a conserved 3x3x3 3D Gaussian thermal-spike diffusion kernel (sigma_th = 0.65 * cell_size)
     // with material-dependent electron-phonon coupling efficiency eta_eph (0.92 metals; ~0.60 Si)
@@ -212,6 +243,10 @@ std::vector<Subcascade> ThermalSpikeGrid::analyze_subdomains(double shell_energy
             auto raw_it = grid.find(curr);
             if (raw_it != grid.end()) {
                 raw_energy_sum += raw_it->second * eta_eph;
+            }
+            auto disp_it = disp_grid.find(curr);
+            if (disp_it != disp_grid.end()) {
+                sub.ballistic_displacements += disp_it->second;
             }
             
             for (const auto& off : offsets) {

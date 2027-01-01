@@ -327,10 +327,10 @@ void test_dynamic_d98_and_element_rho_fp() {
     double rho_Cu = eval_drho(29);
     std::cout << "  Effective rho_F (uOhm*cm/at%): Ti=" << rho_Ti << " Fe=" << rho_Fe
               << " Al=" << rho_Al << " Cu=" << rho_Cu << std::endl;
-    CHECK_ALWAYS(std::abs(rho_Ti - 42.0) < 1e-6);
+    CHECK_ALWAYS(std::abs(rho_Ti - 18.0) < 1e-6);
     CHECK_ALWAYS(std::abs(rho_Fe - 29.0) < 1e-6);
     CHECK_ALWAYS(std::abs(rho_Al - 4.0) < 1e-6);
-    CHECK_ALWAYS(std::abs(rho_Cu - 2.0) < 1e-6);
+    CHECK_ALWAYS(std::abs(rho_Cu - 2.5) < 1e-6);
     std::cout << "  Dynamic D_98,V & element-specific rho_F PASSED." << std::endl;
 }
 

@@ -45,7 +45,7 @@ namespace {
             25.0, 40.0, 50.0,
             -1.0, 0.3,
             0.0, 0.0, 0.0,
-            4.2, 0.02, 970.0, 26.0, 9.32,
+            0.95, 0.02, 970.0, 26.0, 9.32, // Tm = 0.95 K @ 2.5 MPa (no 1 atm solid phase; CRC 85th Ed. p. 4-121)
             0.0
         }},
         {3, {
@@ -80,7 +80,7 @@ namespace {
         }},
         {6, {
             6, "C", "Carbon", "Grp 14, Per 2",
-            LatticeType::AMORPHOUS, "Diamond",
+            LatticeType::DIAMOND, "Diamond",
             12.011, 3.567, 0.0, 3.515, 0.17624,
             25.0, 69.0, 97.0,
             -1.0, 0.71,
@@ -144,8 +144,8 @@ namespace {
             24.305, 3.209, 5.211, 1.738, 0.04306,
             10.0, 20.0, 45.0,
             -1.0, 0.44,
-            0.07, 0.07, 0.52,
-            923.0, 1.51, 4940.0, 400.0, 5.08,
+            0.029, 0.029, 0.52,
+            923.0, 1.51, 5770.0, 400.0, 5.08,
             0.25
         }},
         {13, {
@@ -245,7 +245,7 @@ namespace {
             47.867, 2.951, 4.684, 4.506, 0.05669,
             19.0, 30.0, 36.0,
             -0.56, 0.2427,
-            0.15, 0.15, 1.2,
+            0.15, 0.15, 0.48,
             1941.0, 4.85, 6070.0, 420.0, 7.62,
             0.25, 0.0152, 5.68
         }},
@@ -255,7 +255,7 @@ namespace {
             50.942, 3.027, 0.0, 6.11, 0.07223,
             26.0, 57.0, 111.0,
             -1.0, 0.51,
-            0.13, 0.03, 0.65,
+            0.03, 0.03, 0.50,
             2183.0, 5.31, 4560.0, 380.0, 13.28,
             0.25, 0.0015, 3.90
         }},
@@ -286,7 +286,7 @@ namespace {
             17.0, 40.0, 129.0,
             -0.568, 0.286,
             0.34, 0.04, 0.67,
-            1811.0, 4.28, 5120.0, 470.0, 9.32,
+            1811.0, 4.28, 5950.0, 470.0, 9.32,
             0.25, 0.0050, 6.05
         }},
         {27, {
@@ -295,7 +295,7 @@ namespace {
             58.933, 2.507, 4.069, 8.9, 0.09095,
             22.0, 36.0, 138.0,
             -1.0, 0.26,
-            0.12, 0.12, 1.1,
+            0.12, 0.12, 0.72,
             1768.0, 4.39, 4720.0, 445.0, 9.14,
             0.25
         }},
@@ -306,7 +306,7 @@ namespace {
             23.0, 33.0, 142.0,
             -1.0067, 0.2268,
             0.15, 0.15, 1.08,
-            1728.0, 4.44, 4900.0, 450.0, 8.38,
+            1728.0, 4.44, 6040.0, 450.0, 8.38,
             0.25, 0.0101, 5.44
         }},
         {29, {
@@ -325,7 +325,7 @@ namespace {
             65.38, 2.665, 4.947, 7.14, 0.06577,
             14.0, 29.0, 79.0,
             -1.0, 0.37,
-            0.07, 0.07, 0.45,
+            0.015, 0.015, 0.45,
             692.7, 1.35, 4210.0, 327.0, 7.37,
             0.25
         }},
@@ -341,7 +341,7 @@ namespace {
         }},
         {32, {
             32, "Ge", "Germanium", "Grp 14, Per 4",
-            LatticeType::AMORPHOUS, "Diamond",
+            LatticeType::DIAMOND, "Diamond",
             72.63, 5.658, 0.0, 5.323, 0.04414,
             15.0, 35.0, 80.0,
             -1.0, 0.43,
@@ -425,7 +425,7 @@ namespace {
             91.224, 3.232, 5.147, 6.52, 0.04304,
             22.0, 40.0, 57.0,
             -1.0, 0.7,
-            0.1, 0.1, 0.7,
+            0.26, 0.26, 0.58,
             2128.0, 6.25, 4650.0, 291.0, 10.16,
             0.25
         }},
@@ -435,7 +435,7 @@ namespace {
             92.906, 3.3, 0.0, 8.57, 0.05555,
             32.0, 78.0, 124.0,
             -1.0, 0.63,
-            0.12, 0.02, 0.55,
+            0.02, 0.02, 0.55,
             2750.0, 7.57, 3480.0, 275.0, 18.17,
             0.25
         }},
@@ -445,7 +445,7 @@ namespace {
             95.95, 3.147, 0.0, 10.28, 0.06452,
             34.0, 65.0, 141.0,
             -1.0, 0.46,
-            0.12, 0.02, 1.3,
+            0.083, 0.02, 1.3,
             2896.0, 6.82, 6290.0, 450.0, 15.14,
             0.25, 0.0015, 7.94
         }},
@@ -696,7 +696,7 @@ namespace {
             15.0, 36.0, 77.0,
             -1.0, 0.46,
             0.12, 0.12, 0.85,
-            1734.0, 3.14, 2760.0, 190.0, 9.14,
+            1747.2, 3.14, 2760.0, 190.0, 9.14,
             0.25
         }},
         {68, {
@@ -736,7 +736,7 @@ namespace {
             17.0, 44.0, 88.0,
             -1.0, 0.5,
             0.12, 0.12, 0.9,
-            1925.0, 4.43, 2900.0, 210.0, 11.18,
+            1936.2, 4.43, 2900.0, 210.0, 11.18,
             0.25
         }},
         {72, {
@@ -755,7 +755,7 @@ namespace {
             180.95, 3.301, 0.0, 16.69, 0.05555,
             32.0, 90.0, 125.0,
             -1.0, 0.72,
-            0.08, 0.02, 1.25,
+            0.02, 0.02, 0.70,
             3290.0, 8.1, 3390.0, 240.0, 20.97,
             0.25, 0.0016, 8.58
         }},
@@ -775,7 +775,7 @@ namespace {
             186.21, 2.761, 4.458, 21.02, 0.06798,
             44.0, 60.0, 69.0,
             -1.0, 0.87,
-            0.15, 0.15, 1.4,
+            0.15, 0.15, 2.20,
             3459.0, 8.03, 4700.0, 430.0, 15.24,
             0.25
         }},
@@ -796,7 +796,7 @@ namespace {
             46.0, 58.0, 117.0,
             -1.0, 0.5,
             0.18, 0.18, 1.4,
-            2739.0, 6.94, 4650.0, 420.0, 14.73,
+            2719.2, 6.94, 4650.0, 420.0, 14.73,
             0.25
         }},
         {78, {
@@ -815,7 +815,7 @@ namespace {
             196.97, 4.078, 0.0, 19.3, 0.05901,
             34.0, 43.0, 100.0,
             -0.789, 0.1304,
-            0.06, 0.06, 0.71,
+            0.01, 0.06, 0.71,
             1337.3, 3.81, 3240.0, 165.0, 10.92,
             0.25, 0.0027, 6.25
         }},
@@ -845,7 +845,7 @@ namespace {
             207.2, 4.95, 0.0, 11.34, 0.03296,
             14.0, 25.0, 76.0,
             -1.0, 0.33,
-            0.05, 0.05, 0.45,
+            0.01, 0.01, 0.45,
             600.6, 2.03, 2160.0, 105.0, 6.35,
             0.25
         }},
@@ -1001,26 +1001,28 @@ std::vector<MaterialProperties> MaterialDatabase::get_all_elements() {
 double MaterialDatabase::get_stacking_fault_energy_mJ_m2(int Z) {
     switch (Z) {
         // FCC intrinsic stacking fault energies (mJ/m^2)
+        // Refs: Su et al., J. Appl. Phys. 126 (2019) Table III; Jin et al., Scr. Mater. 64, 605 (2011)
         case 47: return 16.0;   // Ag
         case 79: return 32.0;   // Au
-        case 82: return 30.0;   // Pb
+        case 82: return 48.0;   // Pb (Jin et al. 2011: 48 mJ/m^2)
         case 29: return 45.0;   // Cu
-        case 28: return 125.0;  // Ni
+        case 28: return 152.0;  // Ni (Su et al. 2019 FM: 152.13 mJ/m^2)
         case 13: return 166.0;  // Al
-        case 46: return 180.0;  // Pd
-        case 78: return 322.0;  // Pt
-        case 45: return 330.0;  // Rh
+        case 46: return 136.0;  // Pd (Su et al. 2019: 135.54 mJ/m^2)
+        case 78: return 281.0;  // Pt (Su et al. 2019: 280.87 mJ/m^2)
+        case 45: return 209.0;  // Rh (Su et al. 2019: 208.67 mJ/m^2)
         case 77: return 420.0;  // Ir
         // HCP I1 basal stacking fault energies (mJ/m^2)
+        // Refs: Hu & Yang, Acta Mater. 61, 1136 (2013) Table 3; Yin et al., Acta Mater. 123, 223 (2017); Benoit et al. (2012)
         case 12: return 18.0;   // Mg
-        case 27: return 25.0;   // Co
-        case 30: return 40.0;   // Zn
+        case 27: return 25.0;   // Co (Korner & Karnthaler 1983 exp. I2 = 27 +/- 4 mJ/m^2)
+        case 30: return 48.0;   // Zn (Yin et al. 2017 I1 = 48 mJ/m^2)
         case 40: return 135.0;  // Zr
         case 22: return 150.0;  // Ti (Benoit et al. 2012; Clouet et al. 2015)
-        case 72: return 170.0;  // Hf
-        case 4:  return 390.0;  // Be
+        case 72: return 190.0;  // Hf (Hu & Yang 2013 PBE I1 = 190 mJ/m^2)
+        case 4:  return 240.0;  // Be (Hu & Yang 2013 FP-APW+lo I1 = 240 mJ/m^2; I2 = 557-560 mJ/m^2)
         // Diamond-cubic semiconductors ({111} intrinsic SFE, mJ/m^2)
-        case 14: return 55.0;   // Si (Gottschalk et al. 1978; ~50-60 mJ/m^2)
+        case 14: return 55.0;   // Si (Gottschalk et al. 1978: ~50-60 mJ/m^2; Bartok et al. 2018: 47-52)
         case 32: return 60.0;   // Ge
         case 6:  return 280.0;  // Diamond C
         default: {
@@ -1046,7 +1048,7 @@ double MaterialDatabase::get_stacking_fault_energy_mJ_m2(const std::string& symb
 
 double MaterialDatabase::get_vacancy_formation_energy_eV(int Z) {
     // Experimental / DFT benchmark monovacancy formation energies Ef_V (eV)
-    // References: Ehrhart et al. (Landolt-Bornstein III/25, 1991); Fu et al. (PRL 2004); Was (2017)
+    // References: Ehrhart et al. (Landolt-Bornstein III/25, 1991); Wolfer (2012/2020); Angsten et al.; Scotti (2016)
     switch (Z) {
         // BCC metals
         case 23: return 2.20; // V
@@ -1055,7 +1057,7 @@ double MaterialDatabase::get_vacancy_formation_energy_eV(int Z) {
         case 41: return 2.75; // Nb
         case 42: return 3.00; // Mo
         case 73: return 2.95; // Ta
-        case 74: return 3.30; // W
+        case 74: return 3.60; // W (LB III/25 Sec. 2.2 Table 0 exp. 3.60 eV; Derlet DFT 3.56 eV)
         // FCC metals
         case 13: return 0.67; // Al
         case 28: return 1.60; // Ni
@@ -1068,15 +1070,15 @@ double MaterialDatabase::get_vacancy_formation_energy_eV(int Z) {
         // HCP metals
         case 4:  return 1.06; // Be
         case 12: return 0.79; // Mg
-        case 22: return 2.00; // Ti
-        case 27: return 1.34; // Co
+        case 22: return 1.97; // Ti (Scotti 2016 PBE-DFT 1.971-1.976 eV)
+        case 27: return 1.93; // Co (Angsten et al. FM DFT 1.93 eV)
         case 30: return 0.54; // Zn
         case 40: return 2.05; // Zr
         case 72: return 2.20; // Hf
         // Diamond-cubic semiconductors (DFT / positron annihilation benchmarks)
         case 14: return 3.50; // Si (neutral monovacancy ~3.3-3.6 eV)
         case 32: return 2.60; // Ge
-        case 6:  return 7.00; // Diamond C
+        case 6:  return 7.18; // Diamond C (Prentice 2017 static LDA 7.176 eV; 300 K anharmonic 8.172 eV)
         default: {
             const auto& props = get_properties(Z);
             return std::max(0.50, 0.36 * props.E_coh);
@@ -1090,8 +1092,8 @@ double MaterialDatabase::get_vacancy_formation_energy_eV(const std::string& symb
 }
 
 double MaterialDatabase::get_frenkel_pair_resistivity_uohm_cm_per_atpct(int Z) {
-    // Specific Frenkel pair electrical resistivity rho_F (uOhm*cm / at%)
-    // References: Ehrhart, Jung, Schultz & Ullmaier (Landolt-Bornstein III/25, 1991); Lucasson (1975)
+    // Specific Frenkel pair electrical resistivity rho_F (uOhm*cm / at% == uOhm*m / u.c.)
+    // References: Ehrhart, Jung, Schultz & Ullmaier (Landolt-Bornstein III/25, 1991, Sec. 1.7.1 Table 5); Mason et al. PRM 5, 125407 (2021)
     switch (Z) {
         // BCC metals
         case 23: return 25.0; // V
@@ -1100,24 +1102,24 @@ double MaterialDatabase::get_frenkel_pair_resistivity_uohm_cm_per_atpct(int Z) {
         case 41: return 15.0; // Nb
         case 42: return 15.0; // Mo
         case 73: return 17.0; // Ta
-        case 74: return 27.0; // W
+        case 74: return 27.0; // W (LB III/25 85 D 3; adopted by Mason et al. PRM 5, 125407, 2021)
         // FCC metals
         case 13: return 4.0;  // Al
         case 28: return 7.1;  // Ni
-        case 29: return 2.0;  // Cu
+        case 29: return 2.5;  // Cu (LB III/25 Table 5 recommended 86 e: 2.5 +/- 0.3)
         case 46: return 9.0;  // Pd
         case 47: return 2.1;  // Ag
         case 78: return 9.5;  // Pt
         case 79: return 2.5;  // Au
-        case 82: return 3.0;  // Pb
+        case 82: return 1.0;  // Pb (LB III/25 Table 5: <= 1 [74 B 2]; alternative [75 L 1] = 20)
         // HCP metals
         case 4:  return 20.0; // Be
-        case 12: return 5.0;  // Mg
-        case 22: return 42.0; // Ti
+        case 12: return 2.0;  // Mg (LB III/25 Table 5 recommended 82 E 1: 2)
+        case 22: return 18.0; // Ti (LB III/25 Table 5 recommended 72 S 1: 18; Sec. 2.4.2: 14-18)
         case 27: return 16.0; // Co
         case 30: return 15.0; // Zn
         case 40: return 40.0; // Zr
-        case 72: return 35.0; // Hf
+        case 72: return 35.0; // Hf (Zr-analog estimate; not listed in LB III/25 Table 5)
         default: {
             const auto& props = get_properties(Z);
             if (props.type == LatticeType::FCC) return 5.0;
@@ -1247,7 +1249,8 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             return p;
         case 74: // W (BCC, Becquart & Domain PRL 2006 / NIMB 2007 / JNM 2009: E_m=0.06, E_sol=6.16, E_b(HeV1)=4.57, E_b(He2)=1.03;
                  //    Boisse JMR 2014 & Perez PRB 2014 bulk TM n~6; Hu Surf. Sci. 2014 & JAP 2015 near-surface TM n~3;
-                 //    Zhou Acta Mater 2014 GB seg; Tyson & Miller Surf. Sci. 1977 exp. gamma_s=3.25 J/m^2)
+                 //    Yang et al. JAP 123 (2018) 225104 GB TM n=2; Zhou et al. NIMB 267 (2009) 3189 GB seg [2.20 eV effective polycrystal
+                 //    avg between substitutional 1.37 eV & interstitial 2.53-2.86 eV]; Tyson & Miller 1977 0 K gamma_s=3.25 J/m^2)
             p.he_em_eV = 0.06;
             p.he_d0_A2_s = 5.0e12;
             p.he_s0_ostwald = 0.02;
@@ -1305,32 +1308,36 @@ HeliumMaterialParams MaterialDatabase::get_helium_params(int Z) {
             p.he_zbl_screen_alpha = 0.93;
             p.he_elec_stop_scale = 1.06;
             return p;
-        case 28: // Ni (FCC, Adams & Wolfer JNM 1988; Wilson 1981; Tyson & Miller 1977)
+        case 28: // Ni (FCC, Landolt-Bornstein III/25 Sec. 3.3 Table 11 [83 W 1, Wilson et al.] & Adams & Wolfer JNM 1988:
+                 //     E_m=0.14, E_sol=4.50, E_b(HeV1)=2.60, E_b(He2)=0.22 [He3=0.63, He4=0.97], E_b(cluster)=1.00;
+                 //     gamma_s=2.38 J/m^2 at 0.5 Tm per Wolfer Table 2 / Tyson & Miller 1977)
             p.he_em_eV = 0.14;
             p.he_d0_A2_s = 3.0e12;
             p.he_s0_ostwald = 0.02;
             p.he_esol_eV = 4.50;
             p.he_eb_hev1_eV = 2.60; // curv = 1.90 eV
-            p.he_eb_he2_eV = 0.65;
+            p.he_eb_he2_eV = 0.22;  // LB III/25 Table 11 (83 W 1): He2 -> He + He = 0.22 eV
             p.he_eb_cluster_eV = 1.00;
             p.he_tm_bulk = 6;
             p.he_tm_surf = 3;
             p.he_tm_gb = 2;
             p.he_gb_seg_eV = 1.50;
             p.he_gb_dihedral_ratio = 0.38;
-            p.he_gamma_s_eV_A2 = 0.149; // 2.38 J/m^2
+            p.he_gamma_s_eV_A2 = 0.149; // 2.38 J/m^2 (0.5 Tm, Wolfer Table 2)
             p.he_cap_fracture_GPa = 5.5;
             p.he_zbl_screen_alpha = 0.92;
             p.he_elec_stop_scale = 1.08;
             return p;
-        case 22: // Ti (HCP, Wang et al. JNM 2012; DFT Ti-He; Tyson & Miller 1977)
-            p.he_em_eV = 0.16;
+        case 22: // Ti (HCP, Wang et al. JNM 402 (2010) 55 [PW91: E_sol=2.67, E_m=0.34, E_b(HeV1)=0.96, E_b(He2)=0.66];
+                 //     Kuksin et al. PSS 55 (2013) 367 [PBE: E_sol=2.59, E_m=0.25-0.39]; Lu et al. arXiv:1306.1903 (2013) [E_m=0.262/0.358, E_b(He2)=0.67];
+                 //     Bachurin et al. JNM 606 (2025) 155646 [PBE: E_sol=2.79, E_b(HeV1)=1.24]; Tyson & Miller 1977 0 K gamma_s=2.00 J/m^2)
+            p.he_em_eV = 0.30;      // Consensus midpoint across Wang 2010 (0.34), Kuksin 2013 (0.25-0.39), Lu 2013 (0.262/0.358)
             p.he_d0_A2_s = 3.5e12;
             p.he_s0_ostwald = 0.02;
-            p.he_esol_eV = 3.10;
-            p.he_eb_hev1_eV = 2.20; // curv = 0.90 eV
-            p.he_eb_he2_eV = 0.45;
-            p.he_eb_cluster_eV = 0.75;
+            p.he_esol_eV = 2.67;    // Wang 2010 (2.67), Kuksin 2013 (2.59), Bachurin 2025 (2.79)
+            p.he_eb_hev1_eV = 1.10; // Midpoint of Wang 2010 (0.96) & Bachurin 2025 (1.24); curv = 1.57 eV
+            p.he_eb_he2_eV = 0.66;  // Wang 2010 (0.66) & Lu 2013 (0.67)
+            p.he_eb_cluster_eV = 0.95;
             p.he_tm_bulk = 5;
             p.he_tm_surf = 3;
             p.he_tm_gb = 2;
@@ -1391,11 +1398,11 @@ ElasticConstantsGPa MaterialDatabase::get_elastic_constants_GPa(int Z) {
             ec.zener_A = (2.0 * ec.C44) / (ec.C11 - ec.C12);
             ec.mu_easy_slip_GPa = (ec.C11 - ec.C12 + ec.C44) / 3.0; // ~40.8 GPa
             return ec;
-        case 28: // Ni (FCC, A_Z = 2.50)
-            ec.C11 = 247.0; ec.C12 = 147.0; ec.C44 = 125.0;
+        case 28: // Ni (FCC, CRC 85th Ed. Sec. 12, 298 K: C11=248.1, C12=154.9, C44=124.2 GPa; A_Z = 2.66)
+            ec.C11 = 248.1; ec.C12 = 154.9; ec.C44 = 124.2;
             ec.C33 = ec.C11; ec.C13 = ec.C12; ec.C66 = 0.5 * (ec.C11 - ec.C12);
             ec.zener_A = (2.0 * ec.C44) / (ec.C11 - ec.C12);
-            ec.mu_easy_slip_GPa = (ec.C11 - ec.C12 + ec.C44) / 3.0; // ~75.0 GPa
+            ec.mu_easy_slip_GPa = (ec.C11 - ec.C12 + ec.C44) / 3.0; // ~72.5 GPa (VRH ~84.1 GPa)
             return ec;
         case 22: // Ti (HCP, prismatic {10-10}<11-20> softer than basal: C66 = 35 GPa < C44 = 47 GPa)
             ec.C11 = 162.0; ec.C12 = 92.0; ec.C13 = 69.0; ec.C33 = 181.0; ec.C44 = 47.0;
@@ -1467,10 +1474,10 @@ double MaterialDatabase::get_default_spike_viscosity_Pa_s(const MaterialProperti
     switch (props.Z) {
         case 29: return 4.0e-3; // Cu
         case 79: return 5.0e-3; // Au
-        case 26: return 6.0e-3; // Fe
-        case 28: return 5.5e-3; // Ni
+        case 26: return 6.0e-3; // Fe (Assael et al. JPCRD 2006: 5.85 mPa*s at Tm)
+        case 28: return 4.6e-3; // Ni (CRC 85th Ed. p. 6-192: 4.35 mPa*s at 1500 C, ~4.6 mPa*s at Tm=1455 C)
         case 22: return 4.5e-3; // Ti
-        case 74: return 8.0e-3; // W
+        case 74: return 8.0e-3; // W (Ishikawa et al. JCT 2013: 8.5 +/- 0.9 mPa*s; Paradis 2005: 6.8 mPa*s)
         default: return 5.0e-3;
     }
 }

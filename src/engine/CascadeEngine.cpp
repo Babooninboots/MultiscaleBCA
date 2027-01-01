@@ -316,6 +316,7 @@ void CascadeEngine::simulate_cascade(
                                   * ed_scale_factor;
 
                 if (T_k > dynamic_Ed) {
+                    grid.deposit_ballistic_displacement(birth_pos);
                     if (surface_rec) {
                         surface_rec->num_ballistic_displacements += 1;
                     }
@@ -464,6 +465,7 @@ std::vector<double> CascadeEngine::run() {
         
         std::map<int, std::pair<double, double>> local_defects;
         double Ed = target_props.Ed_avg;
+        double Ed_min = target_props.Ed_min;
         int rem_ballistic_disp_single = single_surf_rec.num_ballistic_displacements;
         
         std::unordered_map<GridIndex, int> ion_vac_grid;
@@ -471,15 +473,34 @@ std::vector<double> CascadeEngine::run() {
 
         std::map<Subcascade*, int> sub_vacancies;
         std::map<Subcascade*, int> sub_interstitials;
+        std::map<Subcascade*, int> sub_nrt_cap;
         
+        const bool has_directional_ed = (target_props.type == LatticeType::BCC ||
+                                         target_props.type == LatticeType::FCC ||
+                                         target_props.type == LatticeType::DIAMOND);
+
         for (auto& sub : subdomains) {
             double Td = sub.energy;
-            double Nd_raw = 0;
+            double Nd_raw = 0.0;
+            double N_nrt_sub = (Td < Ed) ? 0.0 : ((Td < 2.5 * Ed) ? 1.0 : (0.8 * Td / (2.0 * Ed)));
             
-            if (rem_ballistic_disp_single <= 0 || Td < Ed) {
-                Nd_raw = 0;
+            if (rem_ballistic_disp_single <= 0 || Td < Ed_min) {
+                Nd_raw = 0.0;
+            } else if (Td < Ed) {
+                // Plan C: Near-threshold [Ed_min, Ed_avg) gated strictly by LOCAL ballistic displacements
+                if (sub.ballistic_displacements > 0) {
+                    if (has_directional_ed) {
+                        Nd_raw = 1.0; // Directional Ed(u) already filtered in BCA collision loop
+                    } else {
+                        double denom = std::max(1e-6, Ed - Ed_min);
+                        Nd_raw = std::clamp((Td - Ed_min) / denom, 0.0, 1.0);
+                    }
+                    N_nrt_sub = std::max(N_nrt_sub, 1.0);
+                } else {
+                    Nd_raw = 0.0;
+                }
             } else if (Td < 2.5 * Ed) {
-                Nd_raw = 1;
+                Nd_raw = 1.0;
             } else {
                 double term1 = std::pow(2.5 * Ed, config.b_arcdpa);
                 double term2 = std::pow(Td, config.b_arcdpa);
@@ -495,6 +516,7 @@ std::vector<double> CascadeEngine::run() {
             
             sub_vacancies[&sub] = Nd;
             sub_interstitials[&sub] = Nd;
+            sub_nrt_cap[&sub] = std::max(Nd, static_cast<int>(std::floor(N_nrt_sub + 1e-9)));
         }
         
         // --- ADVANCED MORPHOLOGY OVERHAUL ---
@@ -504,6 +526,8 @@ std::vector<double> CascadeEngine::run() {
         int max_i_per_cell = std::max(3, max_v_per_cell);
         
         std::map<GridIndex, std::vector<Subcascade*>> acoustic_shell_occupancy;
+        std::map<Subcascade*, int> sub_shell_cell_count;
+        std::map<Subcascade*, std::vector<GridIndex>> sub_ov_cells;
         
         // 1. Center Coalescence & Dynamic Shell Generation
         for (auto& sub : subdomains) {
@@ -570,9 +594,12 @@ std::vector<double> CascadeEngine::run() {
             }
             sub.topological_centers = merged_centers;
             
-            // Generate Dynamic Acoustic Shell (Only for subdomains >= mu if inter-subdomain overlap is enabled)
-            if (config.enable_inter_subdomain_overlap && sub.energy >= mu) {
-                int search_radius = static_cast<int>(std::ceil((R_s + 3.0 * sig_i) / config.target_a0));
+            // Plan A: Generate Dynamic Acoustic Shell using volume-conserving per-lobe radius R_s_lobe = sig_v * K^(-1/3) + delta_R_glide
+            if (config.enable_inter_subdomain_overlap && sub.energy > mu && config.overlap_defect_scalar > 0.0) {
+                size_t K_lobes_shell = std::max<size_t>(1, sub.topological_centers.size());
+                double sig_v_shell = (K_lobes_shell >= 2) ? (sig_v * std::pow(static_cast<double>(K_lobes_shell), -1.0 / 3.0)) : sig_v;
+                double R_s_lobe = sig_v_shell + delta_R_glide;
+                int search_radius = static_cast<int>(std::ceil((R_s_lobe + 3.0 * sig_i) / config.target_a0));
                 int min_x = 1e9, max_x = -1e9, min_y = 1e9, max_y = -1e9, min_z = 1e9, max_z = -1e9;
                 for (const auto& c : sub.topological_centers) {
                     if (c.x < min_x) min_x = c.x; if (c.x > max_x) max_x = c.x;
@@ -581,8 +608,9 @@ std::vector<double> CascadeEngine::run() {
                 }
                 
                 std::unordered_set<GridIndex> core_set(sub.cells.begin(), sub.cells.end());
-                double R_s_plus_sq = (R_s + 3.0 * sig_i) * (R_s + 3.0 * sig_i);
-                double R_s_minus_sq = (R_s > 3.0 * sig_i) ? (R_s - 3.0 * sig_i)*(R_s - 3.0 * sig_i) : 0.0;
+                double R_s_plus_sq = (R_s_lobe + 3.0 * sig_i) * (R_s_lobe + 3.0 * sig_i);
+                double R_s_minus_sq = (R_s_lobe > 3.0 * sig_i) ? (R_s_lobe - 3.0 * sig_i)*(R_s_lobe - 3.0 * sig_i) : 0.0;
+                int shell_cnt = 0;
                 
                 for (int x = min_x - search_radius; x <= max_x + search_radius; ++x) {
                     for (int y = min_y - search_radius; y <= max_y + search_radius; ++y) {
@@ -607,29 +635,21 @@ std::vector<double> CascadeEngine::run() {
                             }
                             if (in_shell) {
                                 acoustic_shell_occupancy[cell].push_back(&sub);
+                                shell_cnt++;
                             }
                         }
                     }
                 }
+                sub_shell_cell_count[&sub] = shell_cnt;
             }
         }
         
-        // 2. Inter-subdomain Dynamic Overlap
-        if (config.enable_inter_subdomain_overlap) {
+        // 2. Plan A: Collect per-subdomain overlapping shell cells (dimensionless phi_shell applied in Step 3 with NRT ceiling)
+        if (config.enable_inter_subdomain_overlap && config.overlap_defect_scalar > 0.0) {
             for (const auto& [cell, subs] : acoustic_shell_occupancy) {
                 if (subs.size() >= 2) {
-                    double extra_raw = 1.0 * config.overlap_defect_scalar;
-                    int extra = static_cast<int>(std::floor(extra_raw));
-                    double rem = extra_raw - extra;
-                    if (get_rand() < rem) extra++;
-                    
-                    if (extra > 0) {
-                        int current_i = ion_int_grid[cell];
-                        if (current_i + extra > max_i_per_cell) extra = max_i_per_cell - current_i;
-                        if (extra > 0) {
-                            ion_int_grid[cell] += extra;
-                            sub_vacancies[subs[0]] += extra; // Send vacancy to one of the cores
-                        }
+                    for (Subcascade* sp : subs) {
+                        sub_ov_cells[sp].push_back(cell);
                     }
                 }
             }
@@ -690,8 +710,9 @@ std::vector<double> CascadeEngine::run() {
             }
             
             double phi_intra = (K_lobes >= 2 && w_v_total > 1e-12) ? (overlap_integral / w_v_total) : 0.0;
+            int delta_N_max = std::max(0, sub_nrt_cap[&sub] - target_I_shell);
             int N_extra = 0;
-            if (config.enable_intra_subdomain_overlap && K_lobes >= 2 && sub.energy > mu && phi_intra > 0.0) {
+            if (config.enable_intra_subdomain_overlap && K_lobes >= 2 && sub.energy > mu && phi_intra > 0.0 && delta_N_max > 0) {
                 double gate_raw = std::max(0.0, (sub.energy - mu) / sub.energy);
                 double p_gate = (config.intra_mu_gate_power > 0.0) ? config.intra_mu_gate_power : 1.0;
                 double mu_gate = std::pow(gate_raw, p_gate);
@@ -702,9 +723,49 @@ std::vector<double> CascadeEngine::run() {
                 int n_extra_floor = static_cast<int>(std::floor(n_extra_expect));
                 double rem_extra = n_extra_expect - n_extra_floor;
                 N_extra = n_extra_floor + ((get_rand() < rem_extra) ? 1 : 0);
+                N_extra = std::min(N_extra, delta_N_max); // Hard NRT ceiling
             }
-            int total_target_V = target_V_base + N_extra;
-            int total_target_I = target_I_shell + N_extra;
+
+            // Plan A: Salvage-pool saturated inter-subdomain overlap (p = 1.0, jointly clamped to N_NRT)
+            int delta_N_rem = std::max(0, delta_N_max - N_extra);
+            int N_extra_inter = 0;
+            int N_inter_overflow_I = 0;
+            if (config.enable_inter_subdomain_overlap && sub.energy > mu && delta_N_rem > 0 && config.overlap_defect_scalar > 0.0) {
+                int v_shell = sub_shell_cell_count[&sub];
+                const auto& ov_cells = sub_ov_cells[&sub];
+                if (v_shell > 0 && !ov_cells.empty()) {
+                    double phi_shell = static_cast<double>(ov_cells.size()) / static_cast<double>(v_shell);
+                    double p_inter = (config.inter_mu_gate_power > 0.0) ? config.inter_mu_gate_power : 1.0;
+                    double g_mu = std::pow(std::max(0.0, (sub.energy - mu) / sub.energy), p_inter);
+                    double kappa = config.inter_overlap_kappa * (config.overlap_defect_scalar / 0.25);
+                    double f_inter = 1.0 - std::exp(-kappa * phi_shell);
+                    double n_inter_expect = std::max(0.0, g_mu * f_inter * static_cast<double>(delta_N_rem));
+                    int n_inter_floor = static_cast<int>(std::floor(n_inter_expect));
+                    double rem_inter = n_inter_expect - n_inter_floor;
+                    N_extra_inter = n_inter_floor + ((get_rand() < rem_inter) ? 1 : 0);
+                    N_extra_inter = std::min(N_extra_inter, delta_N_rem);
+
+                    // Symmetrically deposit N_extra_inter interstitials into this subdomain's overlapping shell cells
+                    for (int k_ov = 0; k_ov < N_extra_inter; ++k_ov) {
+                        bool placed_ov = false;
+                        for (int attempt = 0; attempt < 8; ++attempt) {
+                            size_t pick = static_cast<size_t>(get_rand() * ov_cells.size()) % ov_cells.size();
+                            const GridIndex& c_ov = ov_cells[pick];
+                            if (ion_int_grid[c_ov] < max_i_per_cell) {
+                                ion_int_grid[c_ov] += 1;
+                                placed_ov = true;
+                                break;
+                            }
+                        }
+                        if (!placed_ov) {
+                            N_inter_overflow_I++;
+                        }
+                    }
+                }
+            }
+
+            int total_target_V = target_V_base + N_extra + N_extra_inter;
+            int total_target_I = target_I_shell + N_extra + N_inter_overflow_I;
 
             if (poly_target) {
                 // Phase 2B v2.0: Molten Spike Quench, Thermodynamic Scaling S_GB, and Dual-Step Polarized Partition
@@ -1069,6 +1130,69 @@ std::vector<double> CascadeEngine::run() {
             }
         }
         
+        // 3B. Plan B1: Covalent semiconductor single-event sub-molten isolated FP accounting
+        // Strictly restricted to single-event run() and COVALENT_SEMICONDUCTOR (zero impact on metals & cumulative v1.1.1)
+        if (target_props.bonding == BondingType::COVALENT_SEMICONDUCTOR && rem_ballistic_disp_single > 0) {
+            auto submolten_cells = grid.get_submolten_cells();
+            if (!submolten_cells.empty()) {
+                double E_raw_tot = grid.get_total_raw_energy_eV();
+                double E_molten_sum = 0.0;
+                for (const auto& sub : subdomains) E_molten_sum += sub.energy;
+                double E_rem_cap = std::max(0.0, E_raw_tot - E_molten_sum);
+
+                double E_sub_raw = 0.0;
+                for (const auto& [c_idx, e_val] : submolten_cells) E_sub_raw += e_val;
+                double alpha_sub = (E_sub_raw > E_rem_cap && E_sub_raw > 1e-12) ? (E_rem_cap / E_sub_raw) : 1.0;
+
+                static const GridIndex nn6_offsets[6] = {
+                    {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+                };
+                for (const auto& [cell, e_raw] : submolten_cells) {
+                    if (rem_ballistic_disp_single <= 0) break;
+                    double Ec = alpha_sub * e_raw;
+                    double nd_raw = 0.0;
+                    if (Ec < Ed_min) {
+                        nd_raw = 0.0;
+                    } else if (Ec < Ed) {
+                        nd_raw = (Ec - Ed_min) / std::max(1e-6, Ed - Ed_min);
+                    } else if (Ec < 2.5 * Ed) {
+                        nd_raw = 1.0;
+                    } else {
+                        double term1 = std::pow(2.5 * Ed, config.b_arcdpa);
+                        double term2 = std::pow(Ec, config.b_arcdpa);
+                        double xi = (1.0 - config.c_arcdpa) / term1 * term2 + config.c_arcdpa;
+                        nd_raw = (0.8 * Ec / (2.0 * Ed)) * xi;
+                    }
+                    int nd = static_cast<int>(std::floor(nd_raw));
+                    if (get_rand() < (nd_raw - nd)) nd++;
+                    nd = std::min(nd, rem_ballistic_disp_single);
+                    if (nd <= 0) continue;
+
+                    int v_avail = std::max(0, max_v_per_cell - ion_vac_grid[cell]);
+                    int placed = std::min(nd, v_avail);
+                    if (placed <= 0) continue;
+                    rem_ballistic_disp_single -= placed;
+                    ion_vac_grid[cell] += placed;
+
+                    // Offset interstitial by 1 integer cell (5.43 A > r_SRV = 4.34 A) from cell center so Step 4
+                    // grid-SRV {(0,0,0)} does not instantaneously self-annihilate newly displaced isolated FPs
+                    for (int k_p = 0; k_p < placed; ++k_p) {
+                        int start_d = static_cast<int>(get_rand() * 6.0) % 6;
+                        GridIndex target_ic = {cell.x + nn6_offsets[start_d].x, cell.y + nn6_offsets[start_d].y, cell.z + nn6_offsets[start_d].z};
+                        for (int attempt = 0; attempt < 6; ++attempt) {
+                            const GridIndex& off = nn6_offsets[(start_d + attempt) % 6];
+                            GridIndex cand = {cell.x + off.x, cell.y + off.y, cell.z + off.z};
+                            if (cand.x >= 0 && ion_int_grid[cand] < max_i_per_cell) {
+                                target_ic = cand;
+                                break;
+                            }
+                        }
+                        ion_int_grid[target_ic] += 1;
+                    }
+                }
+            }
+        }
+
         // 4. Athermal Spherical Spontaneous Recombination Volume (SRV, closest-pair priority)
         double r_srv = config.get_effective_srv_radius_A(target_props, true) / std::max(0.1, config.target_a0);
         int srv_rad = static_cast<int>(std::ceil(r_srv));
@@ -1936,6 +2060,116 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
         }
 
         int rem_ballistic_disp = surf_rec.num_ballistic_displacements;
+
+        // Plan A sync in run_cumulative(): pre-coalesce & build per-lobe acoustic shells ONLY when >=2 subdomains exceed mu
+        // (Zero overhead and bit-identical RNG sequence for all low-energy cascades where E_sub <= mu)
+        std::map<Subcascade*, int> cumul_shell_count;
+        std::map<Subcascade*, std::vector<GridIndex>> cumul_ov_cells;
+        std::unordered_set<Subcascade*> cumul_pre_coalesced;
+        if (config.enable_inter_subdomain_overlap && config.overlap_defect_scalar > 0.0) {
+            int n_super_mu = 0;
+            for (const auto& sub : subdomains) {
+                if (!sub.cells.empty() && sub.energy > mu) n_super_mu++;
+            }
+            if (n_super_mu >= 2) {
+                std::map<GridIndex, std::vector<Subcascade*>> cumul_shell_occ;
+                double em_1d_c = (target_props.E_m_1D > 1e-6) ? target_props.E_m_1D : target_props.E_m;
+                double delta_R_glide_c = config.delta_R_glide_set
+                    ? config.delta_R_glide
+                    : ((config.ki > 0.0) ? (config.ki * (config.target_a0 * target_props.Ed_min / em_1d_c))
+                                         : (config.auto_r_glide ? target_props.delta_R_glide_default : 0.0));
+                double sig_i_c = (config.b * 1e-6) * target_props.C_s * target_props.Tm;
+
+                for (auto& sub : subdomains) {
+                    if (sub.cells.empty() || sub.energy <= mu) continue;
+                    double sig_v_c = config.kv * std::pow(sub.energy / (target->atomic_density_A3 * target_props.E_coh), 1.0 / 3.0);
+                    if (!sub.topological_centers.empty()) {
+                        double coalesce_dist = std::max(2.0 * sig_v_c, 2.5 * MaterialDatabase::get_effective_length_scale_A(target_props));
+                        std::vector<Vector3D> current_pts;
+                        for (const auto& tc : sub.topological_centers) {
+                            current_pts.push_back({static_cast<double>(tc.x), static_cast<double>(tc.y), static_cast<double>(tc.z)});
+                        }
+                        bool changed = true;
+                        while (changed && current_pts.size() > 1) {
+                            changed = false;
+                            double best_dist = coalesce_dist;
+                            int best_a = -1, best_b = -1;
+                            for (size_t a = 0; a < current_pts.size(); ++a) {
+                                for (size_t b = a + 1; b < current_pts.size(); ++b) {
+                                    double dx = (current_pts[a].x - current_pts[b].x) * config.target_a0;
+                                    double dy = (current_pts[a].y - current_pts[b].y) * config.target_a0;
+                                    double dz = (current_pts[a].z - current_pts[b].z) * config.target_a0;
+                                    double d = std::sqrt(dx*dx + dy*dy + dz*dz);
+                                    if (d < best_dist) { best_dist = d; best_a = static_cast<int>(a); best_b = static_cast<int>(b); }
+                                }
+                            }
+                            if (best_a >= 0 && best_b > best_a) {
+                                current_pts[best_a] = (current_pts[best_a] + current_pts[best_b]) * 0.5;
+                                current_pts.erase(current_pts.begin() + best_b);
+                                changed = true;
+                            }
+                        }
+                        std::vector<GridIndex> merged_centers;
+                        for (const auto& pt : current_pts) {
+                            GridIndex gi = {static_cast<int>(std::round(pt.x)), static_cast<int>(std::round(pt.y)), static_cast<int>(std::round(pt.z))};
+                            bool dup = false;
+                            for (const auto& ex : merged_centers) {
+                                if (ex.x == gi.x && ex.y == gi.y && ex.z == gi.z) { dup = true; break; }
+                            }
+                            if (!dup) merged_centers.push_back(gi);
+                        }
+                        sub.topological_centers = merged_centers;
+                        cumul_pre_coalesced.insert(&sub);
+                    }
+                    if (sub.topological_centers.empty()) continue;
+
+                    size_t K_sh = std::max<size_t>(1, sub.topological_centers.size());
+                    double sig_v_sh = (K_sh >= 2) ? (sig_v_c * std::pow(static_cast<double>(K_sh), -1.0 / 3.0)) : sig_v_c;
+                    double R_s_lobe = sig_v_sh + delta_R_glide_c;
+                    int search_radius = static_cast<int>(std::ceil((R_s_lobe + 3.0 * sig_i_c) / config.target_a0));
+                    int min_x = 1e9, max_x = -1e9, min_y = 1e9, max_y = -1e9, min_z = 1e9, max_z = -1e9;
+                    for (const auto& c : sub.topological_centers) {
+                        if (c.x < min_x) min_x = c.x; if (c.x > max_x) max_x = c.x;
+                        if (c.y < min_y) min_y = c.y; if (c.y > max_y) max_y = c.y;
+                        if (c.z < min_z) min_z = c.z; if (c.z > max_z) max_z = c.z;
+                    }
+                    std::unordered_set<GridIndex> core_set(sub.cells.begin(), sub.cells.end());
+                    double rp2 = (R_s_lobe + 3.0 * sig_i_c) * (R_s_lobe + 3.0 * sig_i_c);
+                    double rm2 = (R_s_lobe > 3.0 * sig_i_c) ? (R_s_lobe - 3.0 * sig_i_c) * (R_s_lobe - 3.0 * sig_i_c) : 0.0;
+                    int sh_cnt = 0;
+                    for (int x = min_x - search_radius; x <= max_x + search_radius; ++x) {
+                        for (int y = min_y - search_radius; y <= max_y + search_radius; ++y) {
+                            for (int z = min_z - search_radius; z <= max_z + search_radius; ++z) {
+                                GridIndex cell = {x, y, z};
+                                if (core_set.find(cell) != core_set.end()) continue;
+                                double sc_x = cell.x * config.target_a0;
+                                double sc_y = cell.y * config.target_a0;
+                                double sc_z = cell.z * config.target_a0;
+                                bool in_shell = false;
+                                for (const auto& center : sub.topological_centers) {
+                                    double dx = sc_x - (center.x * config.target_a0);
+                                    double dy = sc_y - (center.y * config.target_a0);
+                                    double dz = sc_z - (center.z * config.target_a0);
+                                    double d2 = dx*dx + dy*dy + dz*dz;
+                                    if (d2 <= rp2 && d2 >= rm2) { in_shell = true; break; }
+                                }
+                                if (in_shell) {
+                                    cumul_shell_occ[cell].push_back(&sub);
+                                    sh_cnt++;
+                                }
+                            }
+                        }
+                    }
+                    cumul_shell_count[&sub] = sh_cnt;
+                }
+                for (const auto& [cell, subs] : cumul_shell_occ) {
+                    if (subs.size() >= 2) {
+                        for (Subcascade* sp : subs) cumul_ov_cells[sp].push_back(cell);
+                    }
+                }
+            }
+        }
+
         for (auto& sub : subdomains) {
             if (sub.cells.empty()) continue;
 
@@ -1954,10 +2188,11 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             // 2. Cross-event overlap scan: Byggmastar suppression & molten core cluster dissolution
             double eta = overlap_engine.process_subcascade_overlap(centroid, sub.energy, rc, registry);
 
-            // 3. Baseline defect generation (Arc-dpa modulated by Byggmastar efficiency eta,
-            //    strictly gated by actual super-threshold ballistic displacements T_k > E_d)
+            // 3. Baseline virgin defect generation (Arc-dpa); Byggmastar eta is applied AFTER virgin intra+inter salvage
+            //    so high-dose saturation (eta -> 0) can never be bypassed through an inflated salvage pool
             double Td = sub.energy;
             double Nd_raw = 0.0;
+            double N_nrt_virgin = (Td < Ed) ? 0.0 : ((Td < 2.5 * Ed) ? 1.0 : (0.8 * Td / (2.0 * Ed)));
             if (rem_ballistic_disp <= 0 || Td < Ed) {
                 Nd_raw = 0.0;
             } else if (Td < 2.5 * Ed) {
@@ -1968,8 +2203,6 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
                 double xi = (1.0 - config.c_arcdpa) / term1 * term2 + config.c_arcdpa;
                 Nd_raw = (0.8 * Td / (2.0 * Ed)) * xi;
             }
-            int N_bulk_base = std::min(static_cast<int>(std::floor(eta * Nd_raw + 0.5)), rem_ballistic_disp);
-            rem_ballistic_disp -= N_bulk_base;
             double em_1d = (target_props.E_m_1D > 1e-6) ? target_props.E_m_1D : target_props.E_m;
             double delta_R_glide = config.delta_R_glide_set
                 ? config.delta_R_glide
@@ -1977,8 +2210,8 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
                                      : (config.auto_r_glide ? target_props.delta_R_glide_default : 0.0));
             double R_s = sig_v + delta_R_glide;
 
-            // Coalesce Topological Centers (closest-pair priority) until all pairs satisfy D >= coalesce_dist
-            if (!sub.topological_centers.empty()) {
+            // Coalesce Topological Centers (skip if already pre-coalesced above)
+            if (!sub.topological_centers.empty() && cumul_pre_coalesced.find(&sub) == cumul_pre_coalesced.end()) {
                 double coalesce_dist = std::max(2.0 * sig_v, 2.5 * MaterialDatabase::get_effective_length_scale_A(target_props));
                 std::vector<Vector3D> current_pts;
                 for (const auto& tc : sub.topological_centers) {
@@ -2036,8 +2269,11 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             // so [2*sig_v, 2*R_s_shell) always has non-zero collision width 2*max(delta_R_glide, a0)
             double R_s_shell = sig_v + eff_glide_lobe;
 
-            int N_extra_intra = 0;
-            if (config.enable_intra_subdomain_overlap && K_lobes >= 2 && sub.energy > mu && N_bulk_base > 0) {
+            // Compute virgin intra + inter increments bounded by virgin salvage pool (N_NRT - Nd_raw),
+            // THEN multiply the sum by Byggmastar saturation factor eta
+            double delta_N_max_virgin = std::max(0.0, N_nrt_virgin - Nd_raw);
+            double n_intra_virgin = 0.0;
+            if (config.enable_intra_subdomain_overlap && K_lobes >= 2 && sub.energy > mu && Nd_raw > 0.0 && delta_N_max_virgin > 0.0) {
                 double overlap_integral = 0.0;
                 double w_v_total = 0.0;
                 for (const auto& cell : sub.cells) {
@@ -2066,13 +2302,37 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
                     double beta_intra = config.intra_overlap_scalar_set
                         ? config.intra_overlap_scalar
                         : (config.intra_overlap_scalar * (config.overlap_defect_scalar / 0.25));
-                    double n_extra_expect = std::max(0.0, beta_intra * mu_gate * phi_intra * static_cast<double>(N_bulk_base));
-                    int n_extra_floor = static_cast<int>(std::floor(n_extra_expect));
-                    double rem_extra = n_extra_expect - n_extra_floor;
-                    N_extra_intra = n_extra_floor + ((get_rand_cumul() < rem_extra) ? 1 : 0);
+                    n_intra_virgin = std::min(delta_N_max_virgin, std::max(0.0, beta_intra * mu_gate * phi_intra * Nd_raw));
                 }
             }
-            N_bulk_base += N_extra_intra;
+
+            double delta_N_rem_virgin = std::max(0.0, delta_N_max_virgin - n_intra_virgin);
+            double n_inter_virgin = 0.0;
+            if (config.enable_inter_subdomain_overlap && sub.energy > mu && delta_N_rem_virgin > 0.0 && config.overlap_defect_scalar > 0.0) {
+                auto cnt_it = cumul_shell_count.find(&sub);
+                auto ov_it = cumul_ov_cells.find(&sub);
+                if (cnt_it != cumul_shell_count.end() && cnt_it->second > 0 &&
+                    ov_it != cumul_ov_cells.end() && !ov_it->second.empty()) {
+                    double phi_shell = static_cast<double>(ov_it->second.size()) / static_cast<double>(cnt_it->second);
+                    double p_inter = (config.inter_mu_gate_power > 0.0) ? config.inter_mu_gate_power : 1.0;
+                    double g_mu = std::pow(std::max(0.0, (sub.energy - mu) / sub.energy), p_inter);
+                    double kappa = config.inter_overlap_kappa * (config.overlap_defect_scalar / 0.25);
+                    double f_inter = 1.0 - std::exp(-kappa * phi_shell);
+                    n_inter_virgin = std::min(delta_N_rem_virgin, std::max(0.0, g_mu * f_inter * delta_N_rem_virgin));
+                }
+            }
+
+            int N_bulk_base = std::min(
+                static_cast<int>(std::floor(eta * (Nd_raw + n_intra_virgin + n_inter_virgin) + 0.5)),
+                rem_ballistic_disp
+            );
+            rem_ballistic_disp -= N_bulk_base;
+            int N_extra_intra = (n_intra_virgin > 0.0)
+                ? std::min(N_bulk_base, static_cast<int>(std::floor(eta * n_intra_virgin + 0.5)))
+                : 0;
+            int N_inter_eff_I = (n_inter_virgin > 0.0)
+                ? std::min(std::max(0, N_bulk_base - N_extra_intra), static_cast<int>(std::floor(eta * n_inter_virgin + 0.5)))
+                : 0;
 
             int Nd = N_bulk_base;
             int n_to_gb = 0;
@@ -2325,6 +2585,26 @@ void CascadeEngine::run_cumulative(PersistentDefectRegistry& registry, SurfaceSt
             };
 
             int remaining_I = Nd_bulk_I;
+
+            // Phase 0 (Plan A sync): Place inter-subdomain shell-overlap interstitials into overlapping shell cells
+            if (N_inter_eff_I > 0 && remaining_I > 0) {
+                auto ov_it = cumul_ov_cells.find(&sub);
+                if (ov_it != cumul_ov_cells.end() && !ov_it->second.empty()) {
+                    const auto& ov_cells = ov_it->second;
+                    int n_place_ov = std::min(N_inter_eff_I, remaining_I);
+                    for (int k_ov = 0; k_ov < n_place_ov; ++k_ov) {
+                        size_t pick = static_cast<size_t>(get_rand_cumul() * ov_cells.size()) % ov_cells.size();
+                        const GridIndex& c_ov = ov_cells[pick];
+                        Vector3D ov_pos{
+                            (c_ov.x + 0.5) * config.target_a0,
+                            (c_ov.y + 0.5) * config.target_a0,
+                            (c_ov.z + 0.5) * config.target_a0
+                        };
+                        deliver_cumul_cluster(1, centroid, ov_pos);
+                        remaining_I -= 1;
+                    }
+                }
+            }
 
             // Phase 1: Giant clusters formed by intra-subdomain shock-shell intersection on the bisecting plane
             if (config.enable_intra_subdomain_overlap && sub.topological_centers.size() >= 2 && remaining_I >= 6) {
