@@ -212,6 +212,18 @@ Under low-energy light-ion irradiation (e.g., $0.1\text{–}0.5\text{ keV He}\to
 $$ \sum_{\text{sub}} N_{d,\text{sub}} \le N_{\text{disp}}^{\text{ballistic}} $$
 This guarantees strictly zero spurious Frenkel-pair creation in purely sub-threshold cascades while leaving super-threshold cascades unaltered (since $N_{\text{arc-dpa}} \le N_{\text{NRT}} \le N_{\text{disp}}^{\text{ballistic}}$ above threshold).
 
+### 5.4 Local-Gated Near-Threshold Accounting ($E_{d,\min} \le E_{\text{sub}} < E_{d,\text{avg}}$, Single-Cascade Mode)
+In single-cascade mode (`CascadeEngine::run()`), when a subdomain's integrated damage energy lies in the anisotropic near-threshold band $E_{d,\min} \le E_{\text{sub}} < E_{d,\text{avg}}$ (e.g., $0.1\text{ keV W}\to\text{W}$ where $E_{d,\min} = 41\text{ eV}$, $E_{d,\text{avg}} = 90\text{ eV}$, and $T_d \approx 89.9\text{ eV}$), evaluating scalar NRT strictly at $E_{d,\text{avg}}$ would yield zero despite genuine directional recoil displacements along soft crystallographic axes ($\langle 100\rangle$ in BCC). `ThermalSpikeGrid` therefore records per-subdomain super-threshold displacement counts (`SubdomainInfo::ballistic_displacements`). A subdomain in $[E_{d,\min}, E_{d,\text{avg}})$ produces a near-threshold Frenkel pair **only** when `sub.ballistic_displacements > 0` (preventing global-counter bleed into sub-threshold fragments at $0.5\text{–}5\text{ keV}$):
+- **Directional Crystals (`BCC`, `FCC`, `DIAMOND`):** Deterministic $1.0\text{ FP}$ (the directional threshold $E_d(\hat{\mathbf{u}})$ has already been passed locally).
+- **Isotropic Targets (`HCP`, `AMORPHOUS`):** Smooth linear ramp $p_{\text{nt}} = (E_{\text{sub}} - E_{d,\min}) / (E_{d,\text{avg}} - E_{d,\min})$ sampled via Bernoulli trial.
+
+### 5.5 Covalent Semiconductor Sub-Molten Discrete Recoil Accounting (Single-Cascade Mode)
+In low-density diamond-cubic semiconductors (`Si`, $Z=14$, `BondingType::COVALENT_SEMICONDUCTOR`), sparse cascades deposit $\sim 70\text{–}80\%$ of their nuclear damage energy in isolated recoil cells that remain below the local thermal-spike melting enthalpy $E_{m,\text{atom}}(T)$ (`0.879 eV/atom` at $300\text{ K}$). In single-cascade `CascadeEngine::run()`, `ThermalSpikeGrid::collect_sub_molten_cells()` collects non-molten cells with $E_{\text{raw}} \ge E_{d,\min}$ ($12.5\text{ eV}$ for Si) and computes discrete local NRT/arc-dpa Frenkel pairs subject to:
+1. **Zero Double-Counting Global Energy Cap:** Total sub-molten energy is strictly bounded by $E_{\text{cap}} = \max(0, E_{\text{raw,tot}} - \sum E_{\text{molten}})$ and capped by the remaining cascade ballistic displacement budget `rem_ballistic_disp`.
+2. **SRV-Safe Integer Interstitial Offset:** Each sub-molten vacancy is placed at its recoil cell $(i,j,k)$, while its companion interstitial is placed at a random 6-neighbor adjacent unit cell ($\pm 1\,a_0 = 5.431\text{ \AA} > r_{\text{SRV}} = 4.345\text{ \AA}$ in Si), avoiding artificial same-cell `{0,0,0}` spontaneous self-annihilation while preserving genuine cross-cell recombination in dense overlap zones.
+
+*(Note: `run_cumulative()` continues to track covalent sub-molten energy directly through the 3D `AmorphizationField` nuclear energy deposition and defect ingestion pipeline, leaving all cumulative `Ar -> Si` and `He -> Si` benchmarks bit-identical.)*
+
 *Threshold and Arc-dpa Parameter Provenance:* Built-in directional displacement thresholds for benchmarked metals (`Fe: 17/40 eV`, `Cu: 20/30 eV`, `W: 41/90 eV`) match the Konobeyev et al. (2017) minimum and ASTM/average evaluations; when paired with Nordlund et al. (2018) Table 1 arc-dpa coefficients (`Fe: -0.568, 0.286`; `Cu: -0.548, 0.1177`; `W: -0.564, 0.119`), note that Nordlund et al. fitted Cu at $E_d = 33\text{ eV}$ and W at $E_d = 70\text{ eV}$ (for $0.1\text{–}2.0\text{ keV He}\to\text{W}$, $T_{\max} \le 166.8\text{ eV} < 2.5 E_{d,\text{avg}} = 225\text{ eV}$, so the high-energy $(b,c)$ branch is never entered). For diamond-cubic Si (`Ed_min = 12.5`, `Ed_avg = 20.0 eV`), `b = -0.50, c = 0.97` represents a high-survival covalent-semiconductor equivalent capturing minimal in-cascade thermal recombination.
 
 ---
@@ -269,9 +281,7 @@ To prevent artificial coaxial defect overlap and model elastic sweep-up (Bacon e
 2. **Material-Specific Benchmarks (`MaterialDatabase` & `elements_db.py`):** Calibrated across 9 nuclear metals via pure single-Frenkel-pair MD simulations:
    - **BCC Metals:** Fe ($6.05\text{ \AA}$, $k_i = 0.0050$), W ($15.05\text{ \AA}$, $k_i = 0.0023$), Mo ($7.94\text{ \AA}$, $k_i = 0.0015$), Ta ($8.58\text{ \AA}$, $k_i = 0.0016$), V ($3.90\text{ \AA}$, $k_i = 0.0015$).
    - **FCC Metals:** Cu ($5.46\text{ \AA}$, $k_i = 0.0091$), Ni ($5.44\text{ \AA}$, $k_i = 0.0101$), Pt ($5.23\text{ \AA}$, $k_i = 0.0024$), Au ($6.25\text{ \AA}$, $k_i = 0.0027$).
-3. **Interactive GUI & CLI Implementation:**
-   - **GUI (`BCA_GUI.py`):** Provides both `ΔR_glide (Å)` and `ki (Shell Offset Scaler)` input fields. They are linked with **bidirectional automatic updating**: editing $\Delta R_{\text{glide}}$ updates $k_i$, and editing $k_i$ updates $\Delta R_{\text{glide}}$.
-   - **CLI (`bca_simulator`):** Ingests `--r-glide <val>` as primary, while supporting legacy positional arguments and `--ki <val>`.
+3. **CLI Implementation (`bca_simulator`):** Ingests `--r-glide <val>` as primary, while supporting legacy positional arguments and `--ki <val>`.
 
 ### 6.3 Acoustic Boundary Layer Width ($\sigma_i$)
 The thickness of the acoustic shock envelope $\sigma_i$ scales with the speed of sound $C_s$ and melting temperature $T_m$:
@@ -280,7 +290,7 @@ where:
 - $C_s$: Longitudinal speed of sound ($\text{m/s}$).
 - $T_m$: Melting temperature ($\text{K}$).
 - $b = 0.11$: Universal shockwave scaling constant.
-- Gives $\sigma_i \approx 1.02\text{ \AA}$ for Fe, and $\sigma_i \approx 2.12\text{ \AA}$ for W.
+- Gives $\sigma_i \approx 1.19\text{ \AA}$ for Fe ($C_s = 5950\text{ m/s}$), and $\sigma_i \approx 2.12\text{ \AA}$ for W ($C_s = 5220\text{ m/s}$).
 
 ---
 
@@ -323,33 +333,38 @@ Following the shockwave collision mechanism of Calder et al. (*Philos. Mag.* 90,
 ## 8. Inter-Subdomain Dynamic Acoustic Shell Overlap
 
 ```
-    Subcascade A (E >= μ)                 Subcascade B (E >= μ)
-    ┌────────────────────────┐            ┌────────────────────────┐
-    │     Core A (σ_v,A)     │            │     Core B (σ_v,B)     │
-    │  Shell [Rs ± 3σ_i]_A   │            │  Shell [Rs ± 3σ_i]_B   │
-    └───────────┬────────────┘            └───────────┬────────────┘
-                │                                     │
-                └───────────────┐     ┌───────────────┘
-                                ▼     ▼
-                     INTERSECTION REGION (3D)
-                     - Multiple Shells Overlap (subs >= 2)
-                     - Generates N_extra = α_overlap
-                     - Interstitials placed in Cold Matrix
-                     - Vacancies added to Parent Core
+    Subcascade A (E_A > μ, K_A lobes)       Subcascade B (E_B > μ, K_B lobes)
+    ┌──────────────────────────────┐        ┌──────────────────────────────┐
+    │ Lobe core σ_{v,lobe}=σ_v K^-1/3       │ Lobe core σ_{v,lobe}=σ_v K^-1/3
+    │ Shell [R_{s,lobe} ± 3σ_i]_A  │        │ Shell [R_{s,lobe} ± 3σ_i]_B  │
+    └──────────────┬───────────────┘        └──────────────┬───────────────┘
+                   │                                       │
+                   └──────────────────┐  ┌─────────────────┘
+                                      ▼  ▼
+                     BOUNDED SHELL-OVERLAP FRACTION φ_shell(s)
+                     - Dimensionless φ_shell(s) = V_ov(s) / V_shell(s) ∈ [0, 1]
+                     - Saturating salvage f_inter = 1 - exp(-κ φ_shell), κ = 2.0
+                     - Joint intra + inter strictly NRT-capped (N_tot <= N_NRT)
+                     - Symmetric per-subdomain vacancy & cold-matrix SIA placement
 ```
 
-### 8.1 Gated Acoustic Envelope Projection
-Only subcascades exceeding the fragmentation threshold project active acoustic shells into the matrix:
-$$ \text{Shell Generation Condition: } E_{sub} \ge \mu = N_{\text{blast}} \cdot E_{d,avg} $$
+### 8.1 Per-Lobe Gated Acoustic Envelope Projection
+Only supercritical subcascades ($E_s > \mu = N_{\text{blast}} \cdot E_{d,\text{avg}}$) project active acoustic shells into the surrounding matrix. When a connected molten subdomain $s$ has $K_s \ge 1$ topological lobes (Section 7.1), each lobe projects a volume-conserving **per-lobe** acoustic shell radius rather than the full-subdomain radius:
+$$ \sigma_{v,\text{lobe}}(s) = \sigma_v(s)\, K_s^{-1/3}, \qquad R_{s,\text{lobe}}(s) = \sigma_{v,\text{lobe}}(s) + \Delta R_{\text{glide}} $$
+A grid cell $\vec{r}$ outside the molten core belongs to the acoustic shell $\mathcal{S}_s$ of subdomain $s$ if any lobe center $\vec{c}_{s,k}$ satisfies:
+$$ \max\left(0,\; R_{s,\text{lobe}}(s) - 3\sigma_i\right)^2 \le |\vec{r} - \vec{c}_{s,k}|^2 \le \left(R_{s,\text{lobe}}(s) + 3\sigma_i\right)^2, \quad \vec{r} \notin \text{Core}_s $$
+Each unique voxel in $\mathcal{S}_s$ is counted at most once per subdomain (deduplicating self-overlapping lobes within the same subdomain) to obtain total shell volume $V_{\text{shell}}(s) = |\mathcal{S}_s|$ and inter-subdomain overlap volume $V_{\text{ov}}(s) = |\{\vec{r} \in \mathcal{S}_s \mid N_{\text{subs}}(\vec{r}) \ge 2\}|$.
 
-A lattice cell $\vec{r}$ belongs to the dynamic acoustic shell of subcascade $k$ if:
-$$ (R_s - 3\sigma_i)^2 \le |\vec{r} - \vec{c}_k|^2 \le (R_s + 3\sigma_i)^2, \quad \vec{r} \notin \text{Core}_k $$
+### 8.2 Dimensionless Bounded Salvage, Joint NRT Cap & Symmetric Placement
+To guarantee mesh-size invariance and eliminate unbounded multi-hundred-FP tails when thick shells intersect (e.g., high-$T_m$ tungsten at $150\text{ keV}$), inter-subdomain defect generation is formulated as a bounded salvage fraction of the **virgin** athermal recombination pool $\Delta N_{\max}(s) = \max(0,\; N_{\text{NRT}}(E_s) - N_{\text{base,virgin}}(s))$:
+$$ \phi_{\text{shell}}(s) = \frac{V_{\text{ov}}(s)}{\max(1,\; V_{\text{shell}}(s))} \in [0, 1], \qquad g_\mu(s) = \left[\max\left(0,\; \frac{E_s - \mu}{E_s}\right)\right]^{p_{\text{inter}}} $$
+$$ f_{\text{inter}}(s) = 1 - \exp\!\left(-\kappa_{\text{inter}}\, \phi_{\text{shell}}(s)\right), \qquad \Delta N_{\text{inter}}^{\text{raw}}(s) = \left(\frac{\alpha_{\text{overlap}}}{0.25}\right) \cdot g_\mu(s) \cdot f_{\text{inter}}(s) \cdot \Delta N_{\max}(s) $$
+with calibrated defaults $p_{\text{inter}} = 1.0$ (`inter_mu_gate_power`), $\kappa_{\text{inter}} = 2.0$ (`inter_overlap_kappa`), and $\alpha_{\text{overlap}} = 0.25$ (`--overlap-scalar`, disabled for covalent semiconductors where $\alpha_{\text{overlap}} = 0$).
 
-### 8.2 Inter-Subcascade Defect Generation
-For every grid cell $\vec{r}$ occupied by two or more overlapping acoustic shells ($N_{subs}(\vec{r}) \ge 2$):
-$$ N_{extra}^{inter}(\vec{r}) = \lfloor \alpha_{overlap} \rfloor + \mathcal{B}(1, \alpha_{overlap} - \lfloor \alpha_{overlap} \rfloor) $$
-- **Interstitials** are placed directly at the intersection cell $\vec{r}$ in the pristine matrix between subcascades.
-- **Vacancies** are allocated to the core of one of the participating subcascades.
+Combined intra- and inter-subdomain production is strictly capped by the physical NRT upper bound on every subdomain:
+$$ N_{\text{base,virgin}}(s) + \Delta N_{\text{intra,virgin}}(s) + \Delta N_{\text{inter,virgin}}(s) \le N_{\text{NRT}}(E_s) $$
+- **Symmetric Placement:** For each participating subdomain $s$, $\Delta N_{\text{inter}}(s)$ vacancies are placed symmetrically inside its own molten core (respecting $N_V^{\max}$), and $\Delta N_{\text{inter}}(s)$ interstitials are distributed uniformly across its overlapping cold-matrix voxels $\{\vec{r} \in \mathcal{S}_s \mid N_{\text{subs}}(\vec{r}) \ge 2\}$.
+- **Cumulative Mode Byggmästar Ordering:** In `CascadeEngine::run_cumulative()`, $\Delta N_{\max}(s)$ and $\Delta N_{\text{inter,virgin}}(s)$ are evaluated strictly on the **virgin** baseline before applying the Byggmästar overlap saturation factor $\eta(s)$ uniformly to the combined virgin sum (`eta * (N_base_virgin + N_intra_virgin + N_inter_virgin)`), preventing high-dose saturation bypass as $\eta \to 0$. Because $E_s \le \mu$ in all low-energy cascades, $g_\mu(s) \equiv 0$ and all low-energy cumulative viscoelastic benchmarks remain bit-identical.
 
 ---
 
@@ -402,13 +417,13 @@ The intrinsic properties populated in `MaterialDatabase.cpp` and used across all
 
 | Element | Lattice | $a_0$ (Å) | $\rho_{atomic}$ (Å$^{-3}$) | $E_{d,min}$ (eV) | $E_{d,avg}$ (eV) | $E_{coh}$ (eV) | $E_m^{\text{3D}}$ (eV) | $E_{m,\text{1D}}$ (eV) | $E_m^V$ (eV) | $C_s$ (m/s) | $T_m$ (K) | $b_{arc}$ | $c_{arc}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Iron (Fe)** | BCC | 2.866 | 0.0849 | 17.0 | 40.0 | 4.28 | 0.340 | 0.040 | 0.67 | 5,120 | 1,811 | -0.568 | 0.286 |
+| **Iron (Fe)** | BCC | 2.866 | 0.0849 | 17.0 | 40.0 | 4.28 | 0.340 | 0.040 | 0.67 | 5,950 | 1,811 | -0.568 | 0.286 |
 | **Tungsten (W)** | BCC | 3.165 | 0.0631 | 41.0 | 90.0 | 8.90 | 0.054 | 0.020 | 1.78 | 5,220 | 3,695 | -0.564 | 0.119 |
 | **Chromium (Cr)**| BCC | 2.884 | 0.0833 | 28.0 | 40.0 | 4.10 | 0.120 | 0.030 | 0.95 | 5,940 | 2,180 | -1.000 | 0.370 |
-| **Molybdenum (Mo)**| BCC | 3.147 | 0.0645 | 34.0 | 65.0 | 6.82 | 0.120 | 0.020 | 1.30 | 6,290 | 2,896 | -1.000 | 0.460 |
+| **Molybdenum (Mo)**| BCC | 3.147 | 0.0645 | 34.0 | 65.0 | 6.82 | 0.083 | 0.020 | 1.30 | 6,290 | 2,896 | -1.000 | 0.460 |
 | **Copper (Cu)** | FCC | 3.615 | 0.0849 | 20.0 | 30.0 | 3.49 | 0.120 | 0.120 | 0.71 | 4,760 | 1,358 | -0.548 | 0.118 |
-| **Aluminum (Al)**| FCC | 4.049 | 0.0603 | 16.0 | 27.0 | 3.39 | 0.110 | 0.110 | 0.61 | 6,420 | 933 | -1.000 | 0.440 |
-| **Tantalum (Ta)**| BCC | 3.301 | 0.0556 | 32.0 | 90.0 | 8.10 | 0.080 | 0.020 | 1.25 | 3,390 | 3,290 | -1.000 | 0.720 |
+| **Aluminum (Al)**| FCC | 4.049 | 0.0603 | 16.0 | 27.0 | 3.39 | 0.110 | 0.110 | 0.61 | 6,420 | 933.5 | -1.000 | 0.440 |
+| **Tantalum (Ta)**| BCC | 3.301 | 0.0556 | 32.0 | 90.0 | 8.10 | 0.020 | 0.020 | 0.70 | 3,390 | 3,290 | -1.000 | 0.720 |
 
 ---
 
@@ -416,7 +431,7 @@ The intrinsic properties populated in `MaterialDatabase.cpp` and used across all
 - **Core Volume Scaler ($k_v$):** `0.58`
 - **Crowdion Glide Distance ($\Delta R_{\text{glide}}$ & $k_i$):** Layered defaults: global baseline `0.00` ($R_s = \sigma_v$); calibrated database presets (`--auto-r-glide`) e.g. `6.05 Å` (`ki = 0.0050`) for BCC Fe, `15.05 Å` (`ki = 0.0023`) for BCC W ($\Delta R_{\text{glide}} = k_i a_0 E_{d,\min} / E_{m,\text{1D}}$)
 - **Shockwave Variance Scaler ($b$):** `0.11` ($\sigma_i = b \times 10^{-6} C_s T_m$)
-- **Inter-Subdomain Overlap Defect Scalar (`--overlap-scalar`):** `0.25`
+- **Inter-Subdomain Overlap Defect Scalar (`--overlap-scalar`):** `0.25` (with per-lobe $R_{s,\text{lobe}} = \sigma_v K^{-1/3} + \Delta R_{\text{glide}}$, dimensionless $\phi_{\text{shell}}$, $p_{\text{inter}} = 1.0$, $\kappa_{\text{inter}} = 2.0$, and joint `intra + inter` NRT cap)
 - **Supercritical Intra-Subdomain Overlap Yield Scalar ($\beta_{\text{intra}}$, `--intra-scalar`):** `18.0` (dimensionless multiplier for normalized $\phi_{\text{intra}} \in [0, 1)$; scales with `--overlap-scalar / 0.25` when `--intra-scalar` is omitted)
 - **Intra-Subdomain Supercritical Gate Exponent ($p$, `--intra-gate-power`):** `2.50`
 - **Bisecting-Plane Loop Sweep Fraction ($\eta_{\text{loop}}$, `--intra-loop-eta`):** `0.25`
@@ -504,7 +519,8 @@ where:
   When cluster radius exceeds core radius ($r_d \ge r_c$), new Frenkel pair production is completely quenched ($N_0 \to 0$).
 
 The effective subcascade defect generation is:
-$$N_d = \lfloor \eta \cdot N_{\text{arc-dpa}}(E_{\text{sub}}) + 0.5 \rfloor, \quad \eta = \frac{N(r)}{N_p} \in [0, 1]$$
+$$N_d = \lfloor \eta \cdot \left(N_{\text{arc-dpa}}(E_{\text{sub}}) + \Delta N_{\text{intra,virgin}} + \Delta N_{\text{inter,virgin}}\right) + 0.5 \rfloor, \quad \eta = \frac{N(r)}{N_p} \in [0, 1]$$
+where both $\Delta N_{\text{intra,virgin}}$ and $\Delta N_{\text{inter,virgin}}$ are evaluated against the virgin recombination pool $\Delta N_{\max} = \max(0, N_{\text{NRT}}(E_{\text{sub}}) - N_{\text{arc-dpa}}(E_{\text{sub}}))$ prior to applying $\eta$, guaranteeing that high-dose Byggmästar saturation ($\eta \to 0$) is never bypassed by shell-overlap salvage.
 
 ---
 
